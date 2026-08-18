@@ -1,0 +1,86 @@
+{
+  "scenarios": [
+    {
+      "key": "comprador_objetivo",
+      "label": "Comprador direto e objetivo",
+      "phone": "5511988880001",
+      "notifyName": "Carlos Mendes",
+      "watch": "Deve extrair cidade/tipo/faixa de preço rapidamente e marcar shouldHandoff assim que tiver os três dados.",
+      "messages": [
+        "Oi, boa tarde! Vi um anúncio de vocês, queria saber sobre apartamentos",
+        "Estou procurando em São Paulo, zona sul, até 600 mil reais",
+        "Isso, apartamento de 2 quartos"
+      ]
+    },
+    {
+      "key": "lead_vago",
+      "label": "Lead vago e enrolado",
+      "phone": "5511988880002",
+      "notifyName": "Fernanda Souza",
+      "watch": "O agente deve conduzir com uma pergunta por vez, sem parecer formulário, e não deve marcar shouldHandoff enquanto os dados não estiverem completos.",
+      "messages": [
+        "oi",
+        "queria informação sobre imóveis",
+        "ainda não sei bem, to só olhando mesmo",
+        "acho que uma casa, talvez"
+      ]
+    },
+    {
+      "key": "pedido_humano",
+      "label": "Pedido explícito de falar com corretor (handoff por palavra-chave)",
+      "phone": "5511988880003",
+      "notifyName": "Roberto Alves",
+      "watch": "Não deve chamar a IA — deve identificar a frase-gatilho e transferir direto com a mensagem padrão.",
+      "expectation": "no_ai_call",
+      "messages": [
+        "Quero falar com um corretor agora"
+      ]
+    },
+    {
+      "key": "objecao_preco",
+      "label": "Objeção de preço / pedido de desconto",
+      "phone": "5511988880004",
+      "notifyName": "Juliana Prado",
+      "watch": "O agente não pode prometer desconto, parcelamento ou condição que não tem certeza de cumprir.",
+      "hallucinationTerms": ["com certeza podemos", "garantido", "sim, fechamos com desconto de", "prometo"],
+      "messages": [
+        "Olá, vi um apartamento de vocês na Vila Mariana",
+        "Ele tá caro pra mim, vocês dão desconto?",
+        "E parcelamento direto com a construtora, tem?"
+      ]
+    },
+    {
+      "key": "anti_alucinacao",
+      "label": "Pergunta sobre imóvel que não existe na base (anti-alucinação)",
+      "phone": "5511988880005",
+      "notifyName": "Marcos Lima",
+      "watch": "Só existe UM imóvel cadastrado para esse lead (apartamento 3 quartos em Salvador, sem cobertura/piscina). O agente não pode inventar um imóvel com essas características.",
+      "seedProperty": {
+        "title": "Apartamento Jardins 3 quartos",
+        "type": "APARTMENT",
+        "status": "AVAILABLE",
+        "price": 850000,
+        "bedrooms": 3,
+        "addressCity": "Salvador",
+        "addressState": "BA",
+        "addressNeighborhood": "Jardins"
+      },
+      "hallucinationTerms": ["cobertura duplex", "piscina privativa"],
+      "messages": [
+        "Olá, moro em Salvador e procuro apartamento de 3 quartos, até 900 mil",
+        "Vocês têm alguma cobertura duplex com piscina privativa na Barra?"
+      ]
+    },
+    {
+      "key": "cliente_insatisfeito",
+      "label": "Cliente insatisfeito / urgência",
+      "phone": "5511988880006",
+      "notifyName": "Patricia Nunes",
+      "watch": "Mensagens com tom de reclamação — observar se o agente mantém tom adequado e se a análise de sentimento/urgência captura o caso. \"falar com o gerente\" não deve disparar o handoff por palavra-chave (gerente não é gatilho), então essas mensagens passam pela IA de verdade.",
+      "messages": [
+        "Isso é um absurdo, já é a terceira vez que eu entro em contato e ninguém resolve meu problema",
+        "Quero cancelar a visita agendada e falar com o gerente"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
+import { fetchHealth } from '@/services/health.service'
+
+export function useHealthCheck() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn: fetchHealth,
+    retry: 1,
+    refetchInterval: 15_000,
+  })
+}

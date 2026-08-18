@@ -1,0 +1,156 @@
+name: crm-imobiliario
+
+services:
+  postgres:
+    # pgvector/pgvector:pg16 = Postgres 16 oficial + extensão pgvector já
+    # instalada (agente de IA — memória semântica do cliente). Mesma major
+    # version do postgres:16-alpine anterior, volume de dados compatível.
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-crm_imobiliario}
+      POSTGRES_USER: ${DB_USER:-crm_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-crm_password}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-crm_user} -d ${DB_NAME:-crm_imobiliario}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # WPPConnect Server: gateway self-hosted que fala com o WhatsApp (WhatsApp
+  # Web multi-device) — substituiu a Evolution API nesta fase por
+  # instabilidade recorrente do serviço anterior. Build próprio (ver
+  # docker/wppconnect/Dockerfile): clona o repositório oficial e compila com
+  # nosso config.ts sobrescrevendo o padrão — não dá para simplesmente montar
+  # config.ts como volume porque o servidor roda a partir do dist/
+  # pré-compilado no build, que nunca relê o .ts depois (confirmado testando:
+  # SECRET_KEY via env era ignorado silenciosamente até corrigir isso). Ao
+  # subir pela primeira vez, conectar um número exige escanear o QR Code em
+  # Configurações > WhatsApp com um celular de verdade — isso não tem como
+  # ser automatizado.
+  wppconnect:
+    build:
+      context: ./docker/wppconnect
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${WPPCONNECT_SECRET_KEY:-changeme}
+      PORT: "21465"
+    ports:
+      - "${WPPCONNECT_PORT:-21465}:21465"
+    volumes:
+      - wppconnect_tokens:/usr/src/wpp-server/tokens
+
+  # MailHog: SMTP falso para dev/teste do canal de e-mail das notificações
+  # (Fase 8) — captura tudo sem enviar de verdade. UI em http://localhost:8025.
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    restart: unless-stopped
+    ports:
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"
+      - "${MAILHOG_WEB_PORT:-8025}:8025"
+
+  backend:
+    build:
+      context: ./backend
+      target: dev
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-crm_imobiliario}
+      DB_USER: ${DB_USER:-crm_user}
+      DB_PASSWORD: ${DB_PASSWORD:-crm_password}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      JWT_SECRET: ${JWT_SECRET:-nUcXBQ64n4T0xvaE61qSzcU3y5GoYae5aMIguj2ZczD+fW0U1HEA7spDoimCh/BT}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      STORAGE_BASE_PATH: /data/uploads
+      APP_PUBLIC_API_URL: http://backend:${SERVER_PORT:-8080}/api/v1
+      WPPCONNECT_URL: http://wppconnect:21465
+      WPPCONNECT_SECRET_KEY: ${WPPCONNECT_SECRET_KEY:-changeme}
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      MAIL_FROM: ${MAIL_FROM:-naoresponda@crmimobiliario.local}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      - ./backend/src:/app/src
+      - maven_repo:/root/.m2
+      - uploads_data:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      wppconnect:
+        condition: service_started
+      mailhog:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:${SERVER_PORT:-8080}/api/v1
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  maven_repo:
+  frontend_node_modules:
+  uploads_data:
+  wppconnect_tokens:

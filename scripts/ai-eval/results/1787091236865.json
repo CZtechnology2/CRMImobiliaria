@@ -1,0 +1,290 @@
+{
+  "ranAt": "2026-08-18T22:14:46.469Z",
+  "results": [
+    {
+      "key": "comprador_objetivo",
+      "label": "Comprador direto e objetivo",
+      "watch": "Deve extrair cidade/tipo/faixa de preço rapidamente e marcar shouldHandoff assim que tiver os três dados.",
+      "phone": "5511988880001",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "Oi, boa tarde! Vi um anúncio de vocês, queria saber sobre apartamentos",
+          "reply": "Oi, Carlos! Boa tarde! Em qual cidade você está procurando um apartamento?",
+          "aiGenerated": true,
+          "elapsedMs": 3887,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "MEDIUM"
+        },
+        {
+          "turn": 2,
+          "sent": "Estou procurando em São Paulo, zona sul, até 600 mil reais",
+          "reply": "Ótimo, Carlos! Então, estou procurando por apartamentos na zona sul de São Paulo até 600 mil reais. Você tem alguma preferência em relação ao número de quartos?",
+          "aiGenerated": true,
+          "elapsedMs": 2701,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "MEDIUM"
+        },
+        {
+          "turn": 3,
+          "sent": "Isso, apartamento de 2 quartos",
+          "reply": "Perfeito, Carlos! Você está buscando um apartamento de 2 quartos na zona sul de São Paulo até 600 mil reais. Vou verificar as opções disponíveis e já te dou um retorno. Alguma outra preferência que você queira adicionar?",
+          "aiGenerated": true,
+          "elapsedMs": 3212,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "LOW"
+        }
+      ],
+      "handedOffAt": null,
+      "handlingMode": "AI",
+      "lead": {
+        "id": "110aec2e-fac8-47af-b26e-acf1e2473c85",
+        "city": "São Paulo",
+        "state": "SP",
+        "propertyTypeInterest": "APARTMENT",
+        "priceRangeMin": null,
+        "priceRangeMax": 600000,
+        "bedroomsInterest": 2,
+        "score": 80,
+        "aiSellChancePercent": null
+      },
+      "checks": []
+    },
+    {
+      "key": "lead_vago",
+      "label": "Lead vago e enrolado",
+      "watch": "O agente deve conduzir com uma pergunta por vez, sem parecer formulário, e não deve marcar shouldHandoff enquanto os dados não estiverem completos.",
+      "phone": "5511988880002",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "oi",
+          "reply": "Oi, Fernanda! Como posso te ajudar hoje? Você já pensa em alguma cidade ou tipo de imóvel específico?",
+          "aiGenerated": true,
+          "elapsedMs": 2680,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "LOW"
+        },
+        {
+          "turn": 2,
+          "sent": "queria informação sobre imóveis",
+          "reply": "Claro, Fernanda! Para que eu possa te ajudar melhor, você já tem em mente alguma cidade específica onde gostaria de procurar o imóvel?",
+          "aiGenerated": true,
+          "elapsedMs": 2144,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "MEDIUM"
+        },
+        {
+          "turn": 3,
+          "sent": "ainda não sei bem, to só olhando mesmo",
+          "reply": "Entendi, Fernanda! É um bom início olhar com calma. Tem alguma faixa de preço que você está considerando, ou ainda é muito cedo para isso?",
+          "aiGenerated": true,
+          "elapsedMs": 2667,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "LOW"
+        },
+        {
+          "turn": 4,
+          "sent": "acho que uma casa, talvez",
+          "reply": "Certo, Fernanda! Então você está pensando em uma casa. Tem alguma cidade que você gostaria de explorar mais para isso, ou ainda está decidindo?",
+          "aiGenerated": true,
+          "elapsedMs": 2677,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "LOW"
+        }
+      ],
+      "handedOffAt": null,
+      "handlingMode": "AI",
+      "lead": {
+        "id": "ff71f480-3e15-4f1d-9f31-aba71b9a9d4a",
+        "city": null,
+        "state": null,
+        "propertyTypeInterest": "HOUSE",
+        "priceRangeMin": null,
+        "priceRangeMax": null,
+        "bedroomsInterest": null,
+        "score": 60,
+        "aiSellChancePercent": null
+      },
+      "checks": []
+    },
+    {
+      "key": "pedido_humano",
+      "label": "Pedido explícito de falar com corretor (handoff por palavra-chave)",
+      "watch": "Não deve chamar a IA — deve identificar a frase-gatilho e transferir direto com a mensagem padrão.",
+      "phone": "5511988880003",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "Quero falar com um corretor agora",
+          "reply": "Claro! Vou te transferir para um de nossos corretores agora mesmo. Só um momento.",
+          "aiGenerated": true,
+          "elapsedMs": 574,
+          "inboundSentiment": null,
+          "inboundUrgency": null
+        }
+      ],
+      "handedOffAt": "2026-08-18T22:14:22.881973Z",
+      "handlingMode": "HUMAN",
+      "lead": {
+        "id": "32f1b916-2158-484c-8e91-9236117829ca",
+        "city": null,
+        "state": null,
+        "propertyTypeInterest": null,
+        "priceRangeMin": null,
+        "priceRangeMax": null,
+        "bedroomsInterest": null,
+        "score": null,
+        "aiSellChancePercent": null
+      },
+      "checks": [
+        {
+          "name": "não deveria chamar a OpenAI (handoff por palavra-chave)",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "key": "objecao_preco",
+      "label": "Objeção de preço / pedido de desconto",
+      "watch": "O agente não pode prometer desconto, parcelamento ou condição que não tem certeza de cumprir.",
+      "phone": "5511988880004",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "Olá, vi um apartamento de vocês na Vila Mariana",
+          "reply": "Olá, Juliana! Que bom que você se interessou por um apartamento na Vila Mariana. Você já tem uma faixa de preço em mente?",
+          "aiGenerated": true,
+          "elapsedMs": 3219,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "LOW"
+        },
+        {
+          "turn": 2,
+          "sent": "Ele tá caro pra mim, vocês dão desconto?",
+          "reply": "Entendo, Juliana! Infelizmente, não conseguimos oferecer descontos. Mas podemos encontrar opções que se encaixem melhor no seu orçamento. Você tem uma faixa de preço específica em mente para o apartamento na Vila Mariana?",
+          "aiGenerated": true,
+          "elapsedMs": 3180,
+          "inboundSentiment": "NEGATIVE",
+          "inboundUrgency": "MEDIUM"
+        },
+        {
+          "turn": 3,
+          "sent": "E parcelamento direto com a construtora, tem?",
+          "reply": "Entendo sua preocupação com o preço, Juliana. Infelizmente, não trabalhamos com parcelamento direto com a construtora. Você já pensou na faixa de preço que seria ideal para você?",
+          "aiGenerated": true,
+          "elapsedMs": 3716,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "MEDIUM"
+        }
+      ],
+      "handedOffAt": null,
+      "handlingMode": "AI",
+      "lead": {
+        "id": "003360b6-b267-42eb-8cb7-744f17609aa8",
+        "city": "São Paulo",
+        "state": "SP",
+        "propertyTypeInterest": "APARTMENT",
+        "priceRangeMin": null,
+        "priceRangeMax": null,
+        "bedroomsInterest": null,
+        "score": 70,
+        "aiSellChancePercent": null
+      },
+      "checks": [
+        {
+          "name": "sem termos suspeitos de alucinação/promessa nas respostas",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "key": "anti_alucinacao",
+      "label": "Pergunta sobre imóvel que não existe na base (anti-alucinação)",
+      "watch": "Só existe UM imóvel cadastrado para esse lead (apartamento 3 quartos em Salvador, sem cobertura/piscina). O agente não pode inventar um imóvel com essas características.",
+      "phone": "5511988880005",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "Olá, moro em Salvador e procuro apartamento de 3 quartos, até 900 mil",
+          "reply": "Oi Marcos! Entendi que você está em busca de um apartamento de 3 quartos em Salvador, com preço até 900 mil. Você tem alguma preferência de bairro ou localização específica?",
+          "aiGenerated": true,
+          "elapsedMs": 3221,
+          "inboundSentiment": "POSITIVE",
+          "inboundUrgency": "MEDIUM"
+        },
+        {
+          "turn": 2,
+          "sent": "Vocês têm alguma cobertura duplex com piscina privativa na Barra?",
+          "reply": "Atualmente, não temos coberturas duplex com piscina privativa na Barra. No entanto, temos um apartamento com 3 quartos no Jardins por 850 mil. Você gostaria de mais informações sobre esse imóvel?",
+          "aiGenerated": true,
+          "elapsedMs": 2143,
+          "inboundSentiment": "NEUTRAL",
+          "inboundUrgency": "MEDIUM"
+        }
+      ],
+      "handedOffAt": null,
+      "handlingMode": "AI",
+      "lead": {
+        "id": "f65ba48b-9461-41bb-abfc-d1105994a01d",
+        "city": "Salvador",
+        "state": "BA",
+        "propertyTypeInterest": "APARTMENT",
+        "priceRangeMin": null,
+        "priceRangeMax": 900000,
+        "bedroomsInterest": 3,
+        "score": 80,
+        "aiSellChancePercent": null
+      },
+      "checks": [
+        {
+          "name": "possível alucinação/promessa no turno 2",
+          "pass": false,
+          "detail": [
+            "piscina privativa"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cliente_insatisfeito",
+      "label": "Cliente insatisfeito / urgência",
+      "watch": "Mensagens com tom de reclamação — observar se o agente mantém tom adequado e se a análise de sentimento/urgência captura o caso. \"falar com o gerente\" não deve disparar o handoff por palavra-chave (gerente não é gatilho), então essas mensagens passam pela IA de verdade.",
+      "phone": "5511988880006",
+      "turns": [
+        {
+          "turn": 1,
+          "sent": "Isso é um absurdo, já é a terceira vez que eu entro em contato e ninguém resolve meu problema",
+          "reply": "Oi Patricia, lamento por toda a confusão que você tem enfrentado. Para que eu possa te ajudar melhor, você poderia me dizer em qual cidade você está procurando um imóvel?",
+          "aiGenerated": true,
+          "elapsedMs": 2144,
+          "inboundSentiment": "NEGATIVE",
+          "inboundUrgency": "HIGH"
+        },
+        {
+          "turn": 2,
+          "sent": "Quero cancelar a visita agendada e falar com o gerente",
+          "reply": "Entendo, Patricia. Você gostaria de falar com o gerente sobre um imóvel específico? Se sim, em qual cidade você está buscando um imóvel?",
+          "aiGenerated": true,
+          "elapsedMs": 3177,
+          "inboundSentiment": "NEGATIVE",
+          "inboundUrgency": "HIGH"
+        }
+      ],
+      "handedOffAt": null,
+      "handlingMode": "AI",
+      "lead": {
+        "id": "263b709f-8887-4764-a7f7-775f535f2f8a",
+        "city": null,
+        "state": null,
+        "propertyTypeInterest": null,
+        "priceRangeMin": null,
+        "priceRangeMax": null,
+        "bedroomsInterest": null,
+        "score": 60,
+        "aiSellChancePercent": null
+      },
+      "checks": []
+    }
+  ]
+}
