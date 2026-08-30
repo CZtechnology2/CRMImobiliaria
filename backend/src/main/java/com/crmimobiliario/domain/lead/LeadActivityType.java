@@ -23,5 +23,6 @@ public enum LeadActivityType {
     TASK_COMPLETED,
     WHATSAPP_CONVERSATION_STARTED,
     AI_ANALYZED,
-    AI_HANDOFF
+    AI_HANDOFF,
+    OPT_OUT_OVERRIDE
 }

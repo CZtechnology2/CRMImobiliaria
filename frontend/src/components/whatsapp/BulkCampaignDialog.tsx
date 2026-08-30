@@ -23,6 +23,7 @@ export function BulkCampaignDialog() {
   const [templateId, setTemplateId] = useState('')
   const [customMessage, setCustomMessage] = useState('')
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
+  const [appendOptOutFooter, setAppendOptOutFooter] = useState(true)
 
   const { data: instances } = useWhatsAppInstances()
   const { data: templates } = useWhatsAppTemplates()
@@ -41,6 +42,7 @@ export function BulkCampaignDialog() {
     setTemplateId('')
     setCustomMessage('')
     setSelectedLeadIds([])
+    setAppendOptOutFooter(true)
   }
 
   async function handleSubmit() {
@@ -52,6 +54,7 @@ export function BulkCampaignDialog() {
       templateId: templateId || undefined,
       messageContent: templateId ? undefined : customMessage,
       leadIds: selectedLeadIds,
+      appendOptOutFooter,
     })
     resetForm()
     setOpen(false)
@@ -124,6 +127,19 @@ export function BulkCampaignDialog() {
               {leadsWithPhone.length === 0 && <p className="px-2 text-xs text-muted-foreground">Nenhum lead com telefone cadastrado.</p>}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setAppendOptOutFooter((current) => !current)}
+            className="flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent/50"
+          >
+            {appendOptOutFooter ? (
+              <Check className="size-3.5 text-primary" />
+            ) : (
+              <Square className="size-3.5 text-muted-foreground" />
+            )}
+            <span>Anexar rodapé de descadastro (&quot;Responda SAIR para não receber mais mensagens&quot;)</span>
+          </button>
         </div>
         <DialogFooter>
           <Button

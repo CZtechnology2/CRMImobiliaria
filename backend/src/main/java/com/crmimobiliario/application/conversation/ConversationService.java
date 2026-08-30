@@ -14,6 +14,7 @@ import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepos
 import com.crmimobiliario.infrastructure.persistence.LeadActivityJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.UserJpaRepository;
+import com.crmimobiliario.application.whatsapp.WhatsAppOptOutGuard;
 import com.crmimobiliario.security.AuthenticatedUser;
 import com.crmimobiliario.shared.exception.BusinessException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
@@ -40,6 +41,7 @@ public class ConversationService {
     private final LeadActivityJpaRepository leadActivityJpaRepository;
     private final UserJpaRepository userJpaRepository;
     private final ConversationOutboundSender outboundMessageSender;
+    private final WhatsAppOptOutGuard optOutGuard;
 
     @Transactional(readOnly = true)
     public List<ConversationResponse> listConversations(AuthenticatedUser actor, UUID leadId) {
@@ -57,11 +59,34 @@ public class ConversationService {
         return new ConversationDetailResponse(toResponses(List.of(conversation)).get(0), messages);
     }
 
+    /**
+     * Envio manual 1:1 do corretor — único caminho onde a guarda de opt-out
+     * admite exceção explícita (spec do usuário: "mensagem 1:1 iniciada por
+     * corretor humano pode ter override explícito com registro no audit
+     * log"). {@code WppConnectOutboundSender}/{@code MetaOutboundSender} não
+     * checam a guarda de novo quando {@code senderUserId != null} — a decisão
+     * é tomada aqui, antes de chamar o sender.
+     */
     @Transactional
     public MessageResponse sendMessage(UUID conversationId, SendMessageRequest request, AuthenticatedUser actor) {
         Conversation conversation = findOwned(conversationId, actor);
         ChannelInstance instance = instanceJpaRepository.findById(conversation.getInstanceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Instância não encontrada"));
+
+        if (optOutGuard.isOptedOut(actor.tenantId(), conversation.getContactIdentifier())) {
+            if (!request.override()) {
+                throw new BusinessException("Contato descadastrado (opt-out) — envio bloqueado. Use a opção de override para forçar o envio.");
+            }
+            if (conversation.getLeadId() != null) {
+                LeadActivity activity = new LeadActivity();
+                activity.setTenantId(actor.tenantId());
+                activity.setLeadId(conversation.getLeadId());
+                activity.setType(LeadActivityType.OPT_OUT_OVERRIDE);
+                activity.setDescription("Corretor forçou envio para contato descadastrado (" + conversation.getContactIdentifier() + ")");
+                activity.setActorUserId(actor.userId());
+                leadActivityJpaRepository.save(activity);
+            }
+        }
 
         ConversationMessage message = outboundMessageSender.send(instance, conversation, request.content(), actor.userId(), false);
         return toMessageResponse(message);

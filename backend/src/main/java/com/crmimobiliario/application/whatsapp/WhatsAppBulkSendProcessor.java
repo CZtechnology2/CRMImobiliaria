@@ -41,6 +41,7 @@ public class WhatsAppBulkSendProcessor {
     private final ConversationJpaRepository conversationJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
     private final WppConnectOutboundSender outboundMessageSender;
+    private final WhatsAppOptOutGuard optOutGuard;
 
     @Transactional
     public void markRunning(UUID campaignId) {
@@ -70,6 +71,15 @@ public class WhatsAppBulkSendProcessor {
         if (instance == null) {
             recipient.setStatus(RecipientStatus.FAILED);
             recipient.setErrorMessage("Instância não encontrada");
+            recipientJpaRepository.save(recipient);
+            campaign.setFailedCount(campaign.getFailedCount() + 1);
+            campaignJpaRepository.save(campaign);
+            return;
+        }
+
+        if (optOutGuard.isOptedOut(campaign.getTenantId(), recipient.getPhone())) {
+            recipient.setStatus(RecipientStatus.FAILED);
+            recipient.setErrorMessage("Contato descadastrado (opt-out) — envio bloqueado");
             recipientJpaRepository.save(recipient);
             campaign.setFailedCount(campaign.getFailedCount() + 1);
             campaignJpaRepository.save(campaign);
