@@ -8,6 +8,7 @@ import com.crmimobiliario.domain.lead.LeadSource;
 import com.crmimobiliario.domain.tenant.Tenant;
 import com.crmimobiliario.infrastructure.persistence.LeadIngestionLogJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.TenantJpaRepository;
+import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.shared.exception.BusinessException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
 import com.crmimobiliario.shared.exception.UnauthorizedException;
@@ -80,6 +81,12 @@ public class LeadIngestionService {
 
     private IngestionAckResponse enqueue(Tenant tenant, LeadSource source, IngestionChannel integration,
             String name, String email, String phone, LeadChannel channel, String city, String state, String interest, String rawPayload) {
+        // Endpoints de webhook são públicos (sem JWT), então o tenant não vem
+        // do JwtAuthenticationFilter — foi resolvido do webhook_token acima.
+        // Precisa ir para o TenantContext antes do INSERT em lead_ingestion_logs
+        // (RLS). A limpeza por requisição fica com o JwtAuthenticationFilter.
+        TenantContext.set(tenant.getId());
+
         String resolvedEmail = blankToNull(email);
         String resolvedPhone = blankToNull(phone);
         String resolvedName = firstNonBlank(name, resolvedEmail, resolvedPhone);

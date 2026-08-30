@@ -221,7 +221,7 @@ class ConversationAgentFlowTest {
         JsonNode lead = waitForLeadCondition(leadId, token, l -> l.get("city") != null && "Belo Horizonte".equals(l.get("city").asText()));
         String clientId = lead.get("client").get("id").asText();
 
-        int embeddingRows = waitForEmbeddingRowCount(UUID.fromString(clientId), 1);
+        int embeddingRows = waitForEmbeddingRowCount(UUID.fromString(tenantIdFromToken(token)), UUID.fromString(clientId), 1);
         assertThat(embeddingRows).isEqualTo(1);
     }
 
@@ -334,9 +334,9 @@ class ConversationAgentFlowTest {
         throw new AssertionError("Timeout esperando " + expectedCount + " mensagens na conversa " + conversationId);
     }
 
-    private int waitForEmbeddingRowCount(UUID clientId, int expectedCount) throws Exception {
+    private int waitForEmbeddingRowCount(UUID tenantId, UUID clientId, int expectedCount) throws Exception {
         for (int i = 0; i < 50; i++) {
-            int count = countEmbeddingRows(clientId);
+            int count = countEmbeddingRows(tenantId, clientId);
             if (count >= expectedCount) {
                 return count;
             }
@@ -345,14 +345,26 @@ class ConversationAgentFlowTest {
         throw new AssertionError("Timeout esperando embedding de memória do cliente " + clientId);
     }
 
-    private int countEmbeddingRows(UUID clientId) {
-        UUID tenantId = jdbcTemplate.queryForObject("SELECT tenant_id FROM clients WHERE id = ?", UUID.class, clientId);
+    private int countEmbeddingRows(UUID tenantId, UUID clientId) {
+        // client_memory_embeddings tem RLS estrita: o TenantContext precisa
+        // estar setado antes da query (a app agora conecta como crm_app, sem
+        // bypassrls). O tenant vem do JWT do teste, não de um SELECT em clients
+        // (que também é RLS — seria um ovo-e-galinha).
         try {
             TenantContext.set(tenantId);
             Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM client_memory_embeddings WHERE client_id = ?", Integer.class, clientId);
             return count == null ? 0 : count;
         } finally {
             TenantContext.clear();
+        }
+    }
+
+    private String tenantIdFromToken(String jwt) {
+        String payload = new String(java.util.Base64.getUrlDecoder().decode(jwt.split("\\.")[1]), java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            return objectMapper.readTree(payload).get("tenantId").asText();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 

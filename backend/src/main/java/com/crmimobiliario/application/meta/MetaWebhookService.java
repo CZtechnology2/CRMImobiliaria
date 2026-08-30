@@ -22,6 +22,8 @@ import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.realtime.RealtimeEventPublisher;
 import com.crmimobiliario.shared.exception.BusinessException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,6 +70,9 @@ public class MetaWebhookService {
 
     @Value("${app.meta.app-secret}")
     private String appSecret;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Transactional
     public void handleEvent(String rawBody, String signatureHeader) {
@@ -127,14 +132,19 @@ public class MetaWebhookService {
         if (messagingEvents == null || !messagingEvents.isArray()) {
             return;
         }
-        try {
-            TenantContext.set(instance.getTenantId());
-            for (JsonNode event : messagingEvents) {
-                handleMessagingEvent(instance, event);
-            }
-        } finally {
-            TenantContext.clear();
+        // O array `entry` da Meta pode agrupar várias páginas (tenants) num
+        // único POST. handleEvent é @Transactional, então o flush dos INSERTs
+        // só ocorreria no commit — sob o tenant do ÚLTIMO entry, violando o
+        // WITH CHECK das políticas de RLS dos demais. Flush explícito ao fim
+        // de cada entry, enquanto o tenant certo ainda está no contexto,
+        // grava as linhas daquele entry sob o tenant correto. Não limpar o
+        // contexto aqui (ver WhatsAppWebhookService#handleWebhook): a limpeza
+        // por requisição é do JwtAuthenticationFilter.
+        TenantContext.set(instance.getTenantId());
+        for (JsonNode event : messagingEvents) {
+            handleMessagingEvent(instance, event);
         }
+        entityManager.flush();
     }
 
     private void handleMessagingEvent(ChannelInstance instance, JsonNode event) {

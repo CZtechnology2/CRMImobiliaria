@@ -84,21 +84,24 @@ public class WhatsAppWebhookService {
         ChannelInstance instance = instanceJpaRepository.findByWebhookToken(webhookToken)
                 .orElseThrow(() -> new ResourceNotFoundException("Instância de WhatsApp não encontrada"));
 
-        try {
-            TenantContext.set(instance.getTenantId());
-            String event = textOrNull(payload, "event");
-            if ("onmessage".equalsIgnoreCase(event)) {
-                handleInboundMessage(instance, payload);
-            } else if ("qrcode".equalsIgnoreCase(event)) {
-                handleQrCodeRotated(instance, payload);
-            } else if ("phoneCode".equalsIgnoreCase(event)) {
-                handlePhoneCodeRotated(instance, payload);
-            }
-            // Outros eventos (ack, presence, reação, etc.) são ignorados por
-            // ora — só a mensagem recebida importa para o CRM neste momento.
-        } finally {
-            TenantContext.clear();
+        // NÃO limpar o TenantContext aqui: este método é @Transactional e o
+        // Hibernate só faz flush dos INSERTs no commit, que acontece DEPOIS
+        // deste método retornar. Um clear() aqui (bloco finally) zeraria
+        // app.tenant_id antes do flush e as políticas de RLS barrariam a
+        // escrita (invalid input syntax for type uuid: ""). A limpeza por
+        // requisição fica a cargo do JwtAuthenticationFilter, que roda também
+        // nas rotas públicas — mesmo contrato usado pelo AuthService.
+        TenantContext.set(instance.getTenantId());
+        String event = textOrNull(payload, "event");
+        if ("onmessage".equalsIgnoreCase(event)) {
+            handleInboundMessage(instance, payload);
+        } else if ("qrcode".equalsIgnoreCase(event)) {
+            handleQrCodeRotated(instance, payload);
+        } else if ("phoneCode".equalsIgnoreCase(event)) {
+            handlePhoneCodeRotated(instance, payload);
         }
+        // Outros eventos (ack, presence, reação, etc.) são ignorados por ora —
+        // só a mensagem recebida importa para o CRM neste momento.
     }
 
     private void handleInboundMessage(ChannelInstance instance, JsonNode payload) {
