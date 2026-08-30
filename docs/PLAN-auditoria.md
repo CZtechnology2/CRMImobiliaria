@@ -70,10 +70,54 @@ e é o padrão do DeskcommCRM.
 > normalizando ~10 migrations OU corrigir os fluxos webhook).
 
 > **DECISÃO (dono do projeto, 2026-08-30): Caminho B** — role de app
-> não-superuser, igual ao modelo DeskcommCRM. Implica: normalizar as ~10
-> migrations de RLS pro form `NULLIF` (nova migration) + `crm_app` +
-> `spring.flyway.user` split + ajustes em compose/CI/prod.
-> A migration de auditoria é **V17+** (dev já tem `V16__whatsapp_opt_outs`).
+> não-superuser, igual ao modelo DeskcommCRM.
+>
+> **EXECUTADO (PR1, branch `feature/auditoria-db-app-role`):**
+> - `docker/postgres/initdb/01-app-role.sh` cria `crm_app` (NOSUPERUSER
+>   NOBYPASSRLS) na 1ª subida do volume; passo `psql` equivalente no CI.
+> - `application.yml`: `spring.datasource` → `crm_app`; `spring.flyway.user`
+>   → `crm_user` (datasource separado, não passa pelo TenantAwareDataSource).
+> - `DB_APP_USER`/`DB_APP_PASSWORD` em compose dev+prod + `.env.example`.
+> - `V17__app_db_role_grants.sql`: GRANT DML em tudo + `ALTER DEFAULT
+>   PRIVILEGES FOR ROLE crm_user` (placeholder `${app_db_user}`).
+> - `V18__rls_auth_tenant_escape_fix.sql`: **conserta bug latente da V2** —
+>   o escape `... OR tenant_id = current_setting('app.tenant_id',true)::uuid`
+>   estoura `invalid input syntax for type uuid: ""` dentro de política RLS
+>   (o planejador constant-folda o cast antes do short-circuit do OR). Nunca
+>   apareceu porque a app era superuser+bypassrls. Fix: `NULLIF(...,'')::uuid`
+>   na 2ª cláusula. Só `users` + `refresh_tokens` (as únicas que a app toca
+>   sem tenant). V3–V16 ficam **estritas de propósito** (500 barulhento >
+>   vazamento silencioso).
+>
+> Migration de auditoria = **V19+**.
+>
+> **Resultado dos testes como `crm_app`**:
+> - 1ª rodada: 53/59 falhas, todas em `registerTenant` (bug da V2 → V18).
+> - 2ª rodada (pós-V18): 20 falhas. Duas causas raiz:
+>   1. **Fluxos públicos sem `TenantContext`** — `LeadIngestionService`
+>      (webhook ingest) e `AppointmentService.exportIcsForCalendarToken`
+>      (feed .ics) resolvem o tenant de um token mas não o põem no contexto
+>      antes de tocar tabela RLS. Fix: `TenantContext.set(...)` nesses pontos
+>      (limpeza fica com `JwtAuthenticationFilter`, que roda em rota pública).
+>   2. **`TenantContext.clear()` dentro de método `@Transactional`** —
+>      `WhatsAppWebhookService.handleWebhook` e `MetaWebhookService.handleEvent`
+>      limpam o contexto num `finally` ANTES do commit. O Hibernate só faz
+>      flush dos INSERTs no commit → `set_config('app.tenant_id','')` já
+>      rodou → RLS barra (`""::uuid`). Nunca apareceu (app era superuser).
+>      Fix: remover o `clear()` (WhatsApp) / `clear()` + `entityManager.flush()`
+>      por entry (Meta — array `entry` pode agrupar tenants). Auditado
+>      `grep TenantContext.clear()`: os 4 jobs e os 8 listeners RabbitMQ estão
+>      corretos (clear após o commit do processor, método externo não-tx).
+> - **Baseline** (app como `crm_user` superuser): **5 falhas pré-existentes,
+>   não relacionadas** — 4 timeouts de IA (sem `OPENAI_API_KEY` no `.env`:
+>   `AiFlowTest` x2, `ConversationAgentFlowTest` x2) + `WhatsAppFlowTest
+>   .templateComPlaceholder...:173`. Alvo do `crm_app`: bater essas 5, não
+>   menos falhas totais.
+> - 3ª rodada (pós-fixes de código): 6 falhas = 5 do baseline + 1 nova:
+>   `ConversationAgentFlowTest.countEmbeddingRows` (helper de teste) fazia
+>   `SELECT tenant_id FROM clients` (RLS) sem contexto — ovo-e-galinha. Fix:
+>   helper recebe o tenantId decodificado do JWT do teste.
+> - 4ª rodada (pós-fix do helper): [rodando] — alvo: 5 = baseline exato.
 
 ### 0.1 `crm_user` é superuser? (bloqueia TUDO)
 
