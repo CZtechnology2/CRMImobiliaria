@@ -61,6 +61,7 @@ app:
     jwt-secret: ${JWT_SECRET:nUcXBQ64n4T0xvaE61qSzcU3y5GoYae5aMIguj2ZczD+fW0U1HEA7spDoimCh/BT}
     access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
     cookie-secure: ${COOKIE_SECURE:false}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:*}
   storage:
     base-path: ${STORAGE_BASE_PATH:./data/uploads}
   public-api-url: ${APP_PUBLIC_API_URL:http://backend:8080/api/v1}
@@ -69,6 +70,10 @@ app:
       base-url: ${WPPCONNECT_URL:http://wppconnect:21465}
       secret-key: ${WPPCONNECT_SECRET_KEY:changeme}
     bulk-send-delay-ms: ${WHATSAPP_BULK_SEND_DELAY_MS:3000}
+  meta:
+    graph-api-base-url: ${META_GRAPH_API_BASE_URL:https://graph.facebook.com/v20.0}
+    app-secret: ${META_APP_SECRET:}
+    webhook-verify-token: ${META_WEBHOOK_VERIFY_TOKEN:changeme}
   mail:
     from: ${MAIL_FROM:naoresponda@crmimobiliario.local}
   ai:

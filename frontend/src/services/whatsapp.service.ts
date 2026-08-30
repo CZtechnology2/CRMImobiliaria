@@ -1,15 +1,11 @@
 import { api } from '@/services/api'
-import type { ConversationSummaryResult } from '@/types/ai'
 import type {
   CreateBulkCampaignPayload,
   WhatsAppAutoReplyRulePayload,
   WhatsAppAutoReplyRuleRecord,
   WhatsAppBulkCampaignDetail,
   WhatsAppBulkCampaignRecord,
-  WhatsAppConversationDetail,
-  WhatsAppConversationRecord,
   WhatsAppInstanceRecord,
-  WhatsAppMessageRecord,
   WhatsAppTemplatePayload,
   WhatsAppTemplateRecord,
 } from '@/types/whatsapp'
@@ -40,41 +36,6 @@ export async function disconnectInstance(id: string): Promise<void> {
 
 export async function setInstanceAiAgentEnabled(id: string, enabled: boolean): Promise<WhatsAppInstanceRecord> {
   const { data } = await api.patch<WhatsAppInstanceRecord>(`/whatsapp/instances/${id}/ai-agent`, { enabled })
-  return data
-}
-
-export async function fetchConversations(leadId?: string): Promise<WhatsAppConversationRecord[]> {
-  const { data } = await api.get<WhatsAppConversationRecord[]>('/whatsapp/conversations', { params: { leadId } })
-  return data
-}
-
-export async function fetchConversationDetail(id: string): Promise<WhatsAppConversationDetail> {
-  const { data } = await api.get<WhatsAppConversationDetail>(`/whatsapp/conversations/${id}`)
-  return data
-}
-
-export async function sendWhatsAppMessage(conversationId: string, content: string): Promise<WhatsAppMessageRecord> {
-  const { data } = await api.post<WhatsAppMessageRecord>(`/whatsapp/conversations/${conversationId}/messages`, { content })
-  return data
-}
-
-export async function linkConversationToLead(conversationId: string, leadId: string): Promise<WhatsAppConversationRecord> {
-  const { data } = await api.post<WhatsAppConversationRecord>(`/whatsapp/conversations/${conversationId}/link-lead`, { leadId })
-  return data
-}
-
-export async function transferConversation(conversationId: string, userId: string): Promise<WhatsAppConversationRecord> {
-  const { data } = await api.post<WhatsAppConversationRecord>(`/whatsapp/conversations/${conversationId}/transfer`, { userId })
-  return data
-}
-
-export async function assumeConversation(conversationId: string): Promise<WhatsAppConversationRecord> {
-  const { data } = await api.post<WhatsAppConversationRecord>(`/whatsapp/conversations/${conversationId}/assume`)
-  return data
-}
-
-export async function summarizeConversation(conversationId: string): Promise<ConversationSummaryResult> {
-  const { data } = await api.get<ConversationSummaryResult>(`/whatsapp/conversations/${conversationId}/ai/summary`)
   return data
 }
 

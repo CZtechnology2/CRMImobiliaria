@@ -8,15 +8,16 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterTenantPage } from '@/pages/auth/RegisterTenantPage'
 import { ChatPage } from '@/pages/chat/ChatPage'
 import { ClientsPage } from '@/pages/clients/ClientsPage'
+import { InboxPage } from '@/pages/conversations/InboxPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { IntegrationsPage } from '@/pages/integrations/IntegrationsPage'
 import { LeadDetailPage } from '@/pages/leads/LeadDetailPage'
 import { LeadsPage } from '@/pages/leads/LeadsPage'
+import { MetaSettingsPage } from '@/pages/meta/MetaSettingsPage'
 import { PipelinePage } from '@/pages/pipeline/PipelinePage'
 import { PropertiesPage } from '@/pages/properties/PropertiesPage'
 import { TasksPage } from '@/pages/tasks/TasksPage'
 import { UsersPage } from '@/pages/users/UsersPage'
-import { WhatsAppInboxPage } from '@/pages/whatsapp/WhatsAppInboxPage'
 import { WhatsAppSettingsPage } from '@/pages/whatsapp/WhatsAppSettingsPage'
 
 export const router = createBrowserRouter([
@@ -56,11 +57,14 @@ export const router = createBrowserRouter([
           },
           {
             element: <ProtectedRoute requiredPermission="WHATSAPP_VIEW" />,
-            children: [{ path: 'whatsapp', element: <WhatsAppInboxPage /> }],
+            children: [{ path: 'inbox', element: <InboxPage /> }],
           },
           {
             element: <ProtectedRoute requiredPermission="WHATSAPP_MANAGE" />,
-            children: [{ path: 'whatsapp/settings', element: <WhatsAppSettingsPage /> }],
+            children: [
+              { path: 'whatsapp/settings', element: <WhatsAppSettingsPage /> },
+              { path: 'meta/settings', element: <MetaSettingsPage /> },
+            ],
           },
           {
             element: <ProtectedRoute requiredPermission="PROPERTY_VIEW" />,

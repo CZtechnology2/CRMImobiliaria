@@ -2,10 +2,10 @@ import type { AttachmentRecord } from '@/types/attachment'
 import type { PropertyType } from '@/types/property'
 
 export type LeadSource =
-  | 'SITE' | 'LANDING_PAGE' | 'FACEBOOK_ADS' | 'GOOGLE_ADS' | 'INSTAGRAM' | 'WHATSAPP'
+  | 'SITE' | 'LANDING_PAGE' | 'FACEBOOK_ADS' | 'GOOGLE_ADS' | 'INSTAGRAM' | 'FACEBOOK_MESSENGER' | 'WHATSAPP'
   | 'PORTAL_ZAP' | 'PORTAL_VIVAREAL' | 'PORTAL_OLX' | 'REFERRAL' | 'API' | 'IMPORT' | 'MANUAL' | 'OTHER'
 
-export type LeadChannel = 'WHATSAPP' | 'PHONE' | 'EMAIL' | 'IN_PERSON' | 'OTHER'
+export type LeadChannel = 'WHATSAPP' | 'INSTAGRAM' | 'MESSENGER' | 'PHONE' | 'EMAIL' | 'IN_PERSON' | 'OTHER'
 
 export type LeadStatus = 'NEW' | 'CONTACTED' | 'IN_PROGRESS' | 'WON' | 'LOST' | 'MERGED'
 
@@ -15,6 +15,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   FACEBOOK_ADS: 'Facebook Ads',
   GOOGLE_ADS: 'Google Ads',
   INSTAGRAM: 'Instagram',
+  FACEBOOK_MESSENGER: 'Messenger',
   WHATSAPP: 'WhatsApp',
   PORTAL_ZAP: 'Zap Imóveis',
   PORTAL_VIVAREAL: 'Viva Real',

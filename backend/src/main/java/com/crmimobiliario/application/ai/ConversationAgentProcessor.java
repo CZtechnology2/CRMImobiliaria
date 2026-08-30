@@ -1,11 +1,16 @@
 package com.crmimobiliario.application.ai;
 
+import com.crmimobiliario.application.conversation.ConversationOutboundSender;
 import com.crmimobiliario.application.notification.NotificationService;
 import com.crmimobiliario.application.pipeline.LeadDistributionEngine;
 import com.crmimobiliario.application.property.PropertyService;
-import com.crmimobiliario.application.whatsapp.WhatsAppOutboundMessageSender;
 import com.crmimobiliario.domain.client.Client;
 import com.crmimobiliario.domain.client.ClientAiMemory;
+import com.crmimobiliario.domain.conversation.Channel;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.domain.conversation.ConversationMessage;
+import com.crmimobiliario.domain.conversation.MessageDirection;
 import com.crmimobiliario.domain.lead.Lead;
 import com.crmimobiliario.domain.lead.LeadActivity;
 import com.crmimobiliario.domain.lead.LeadActivityType;
@@ -14,19 +19,15 @@ import com.crmimobiliario.domain.lead.LeadSource;
 import com.crmimobiliario.domain.notification.NotificationType;
 import com.crmimobiliario.domain.property.Property;
 import com.crmimobiliario.domain.property.PropertyType;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessage;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessageDirection;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.ClientAiMemoryJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.ClientJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.ClientMemoryEmbeddingDao;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadActivityJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.PipelineStageJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppMessageJpaRepository;
 import com.crmimobiliario.integrations.ai.AiClient;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -79,9 +81,9 @@ public class ConversationAgentProcessor {
             de imóvel e faixa de preço desejados, ou quando o cliente pedir para falar com um humano. \
             Responda ESTRITAMENTE em JSON válido, sem nenhum texto fora do JSON.""";
 
-    private final WhatsAppConversationJpaRepository conversationJpaRepository;
-    private final WhatsAppInstanceJpaRepository instanceJpaRepository;
-    private final WhatsAppMessageJpaRepository messageJpaRepository;
+    private final ConversationJpaRepository conversationJpaRepository;
+    private final ChannelInstanceJpaRepository instanceJpaRepository;
+    private final ConversationMessageJpaRepository messageJpaRepository;
     private final ClientJpaRepository clientJpaRepository;
     private final ClientAiMemoryJpaRepository clientAiMemoryJpaRepository;
     private final ClientMemoryEmbeddingDao clientMemoryEmbeddingDao;
@@ -90,7 +92,7 @@ public class ConversationAgentProcessor {
     private final PipelineStageJpaRepository pipelineStageJpaRepository;
     private final PropertyService propertyService;
     private final AiClient aiClient;
-    private final WhatsAppOutboundMessageSender outboundMessageSender;
+    private final ConversationOutboundSender outboundMessageSender;
     private final LeadDistributionEngine distributionEngine;
     private final NotificationService notificationService;
     private final LeadAiInsightPublisher leadAiInsightPublisher;
@@ -99,15 +101,15 @@ public class ConversationAgentProcessor {
 
     @Transactional
     public void processTurn(ConversationAgentTurnMessage turnMessage) {
-        WhatsAppConversation conversation = conversationJpaRepository.findById(turnMessage.conversationId()).orElse(null);
+        Conversation conversation = conversationJpaRepository.findById(turnMessage.conversationId()).orElse(null);
         if (conversation == null || conversation.getHandedOffAt() != null) {
             return; // um humano pode ter assumido entre a publicação e o consumo da fila
         }
-        WhatsAppInstance instance = instanceJpaRepository.findById(conversation.getInstanceId()).orElse(null);
+        ChannelInstance instance = instanceJpaRepository.findById(conversation.getInstanceId()).orElse(null);
         if (instance == null || !instance.isAiAgentEnabled()) {
             return;
         }
-        WhatsAppMessage inboundMessage = messageJpaRepository.findById(turnMessage.inboundMessageId()).orElse(null);
+        ConversationMessage inboundMessage = messageJpaRepository.findById(turnMessage.inboundMessageId()).orElse(null);
         if (inboundMessage == null) {
             return;
         }
@@ -122,7 +124,7 @@ public class ConversationAgentProcessor {
             return;
         }
 
-        List<WhatsAppMessage> transcript = loadTranscriptWindow(conversation.getId());
+        List<ConversationMessage> transcript = loadTranscriptWindow(conversation.getId());
         List<Property> candidateProperties = (lead.getCity() != null && !lead.getCity().isBlank() && lead.getPropertyTypeInterest() != null)
                 ? propertyService.findAiCandidates(instance.getTenantId(), lead.getCity(), lead.getPropertyTypeInterest(),
                         lead.getPriceRangeMin(), lead.getPriceRangeMax(), lead.getBedroomsInterest(), MAX_PROPERTY_CANDIDATES)
@@ -151,26 +153,31 @@ public class ConversationAgentProcessor {
         conversationJpaRepository.save(conversation);
 
         boolean shouldHandoff = boolOrFalse(result, "shouldHandoff");
-        long inboundCount = messageJpaRepository.countByConversationIdAndDirection(conversation.getId(), WhatsAppMessageDirection.INBOUND);
+        long inboundCount = messageJpaRepository.countByConversationIdAndDirection(conversation.getId(), MessageDirection.INBOUND);
         if (shouldHandoff || inboundCount > MAX_INBOUND_MESSAGES_WITHOUT_HANDOFF) {
             String reason = shouldHandoff ? textOrNull(result, "handoffReason") : "Limite de mensagens sem handoff atingido";
             performHandoff(lead, conversation, reason != null ? reason : "IA decidiu transferir a conversa");
         }
     }
 
-    private Client resolveClient(UUID tenantId, WhatsAppConversation conversation) {
+    private Client resolveClient(UUID tenantId, Conversation conversation) {
         if (conversation.getClientId() != null) {
             Client existing = clientJpaRepository.findById(conversation.getClientId()).orElse(null);
             if (existing != null) {
                 return existing;
             }
         }
-        Client client = clientJpaRepository.findByTenantIdAndPhone(tenantId, conversation.getContactPhone())
+        boolean hasPhoneIdentifier = conversation.getChannel() == Channel.WHATSAPP;
+        Client client = (hasPhoneIdentifier
+                ? clientJpaRepository.findByTenantIdAndPhone(tenantId, conversation.getContactIdentifier())
+                : Optional.<Client>empty())
                 .orElseGet(() -> {
                     Client created = new Client();
                     created.setTenantId(tenantId);
-                    created.setName(conversation.getContactName() != null ? conversation.getContactName() : conversation.getContactPhone());
-                    created.setPhone(conversation.getContactPhone());
+                    created.setName(conversation.getContactName() != null ? conversation.getContactName() : conversation.getContactIdentifier());
+                    if (hasPhoneIdentifier) {
+                        created.setPhone(conversation.getContactIdentifier());
+                    }
                     return clientJpaRepository.save(created);
                 });
         conversation.setClientId(client.getId());
@@ -178,7 +185,7 @@ public class ConversationAgentProcessor {
         return client;
     }
 
-    private Lead resolveLead(UUID tenantId, WhatsAppConversation conversation, Client client) {
+    private Lead resolveLead(UUID tenantId, Conversation conversation, Client client) {
         if (conversation.getLeadId() != null) {
             Lead existing = leadJpaRepository.findById(conversation.getLeadId()).orElse(null);
             if (existing != null) {
@@ -189,9 +196,11 @@ public class ConversationAgentProcessor {
         Lead lead = new Lead();
         lead.setTenantId(tenantId);
         lead.setName(client.getName());
-        lead.setPhone(conversation.getContactPhone());
-        lead.setSource(LeadSource.WHATSAPP);
-        lead.setChannel(LeadChannel.WHATSAPP);
+        if (conversation.getChannel() == Channel.WHATSAPP) {
+            lead.setPhone(conversation.getContactIdentifier());
+        }
+        lead.setSource(leadSourceFor(conversation.getChannel()));
+        lead.setChannel(leadChannelFor(conversation.getChannel()));
         lead.setClientId(client.getId());
         pipelineStageJpaRepository.findByTenantIdAndIsDefaultTrue(tenantId).ifPresent(stage -> lead.setPipelineStageId(stage.getId()));
         Lead savedLead = leadJpaRepository.save(lead);
@@ -200,8 +209,24 @@ public class ConversationAgentProcessor {
         conversationJpaRepository.save(conversation);
 
         logActivity(savedLead, LeadActivityType.WHATSAPP_CONVERSATION_STARTED,
-                "Conversa iniciada com o agente de IA (" + conversation.getContactPhone() + ")");
+                "Conversa iniciada com o agente de IA (" + conversation.getContactIdentifier() + ")");
         return savedLead;
+    }
+
+    private LeadSource leadSourceFor(Channel channel) {
+        return switch (channel) {
+            case WHATSAPP -> LeadSource.WHATSAPP;
+            case INSTAGRAM -> LeadSource.INSTAGRAM;
+            case MESSENGER -> LeadSource.FACEBOOK_MESSENGER;
+        };
+    }
+
+    private LeadChannel leadChannelFor(Channel channel) {
+        return switch (channel) {
+            case WHATSAPP -> LeadChannel.WHATSAPP;
+            case INSTAGRAM -> LeadChannel.INSTAGRAM;
+            case MESSENGER -> LeadChannel.MESSENGER;
+        };
     }
 
     private ClientAiMemory loadOrCreateMemory(UUID tenantId, UUID clientId) {
@@ -213,8 +238,8 @@ public class ConversationAgentProcessor {
         });
     }
 
-    private List<WhatsAppMessage> loadTranscriptWindow(UUID conversationId) {
-        List<WhatsAppMessage> recent = new ArrayList<>(messageJpaRepository.findTop20ByConversationIdOrderByCreatedAtDesc(conversationId));
+    private List<ConversationMessage> loadTranscriptWindow(UUID conversationId) {
+        List<ConversationMessage> recent = new ArrayList<>(messageJpaRepository.findTop20ByConversationIdOrderByCreatedAtDesc(conversationId));
         Collections.reverse(recent);
         return recent;
     }
@@ -235,7 +260,7 @@ public class ConversationAgentProcessor {
         return hasIntent && hasTrigger;
     }
 
-    private void handleAiFailure(Lead lead, WhatsAppConversation conversation) {
+    private void handleAiFailure(Lead lead, Conversation conversation) {
         log.warn("Turno do agente de IA sem resultado utilizável na conversa {} (falha {}/{})",
                 conversation.getId(), conversation.getAiFailureCount() + 1, MAX_CONSECUTIVE_AI_FAILURES);
         conversation.setAiFailureCount(conversation.getAiFailureCount() + 1);
@@ -245,7 +270,7 @@ public class ConversationAgentProcessor {
         }
     }
 
-    private String buildPrompt(Lead lead, ClientAiMemory memory, List<WhatsAppMessage> transcript, List<Property> candidateProperties) {
+    private String buildPrompt(Lead lead, ClientAiMemory memory, List<ConversationMessage> transcript, List<Property> candidateProperties) {
         StringBuilder sb = new StringBuilder();
         sb.append("Dados já conhecidos do lead:\n");
         sb.append("- Nome: ").append(lead.getName()).append('\n');
@@ -263,8 +288,8 @@ public class ConversationAgentProcessor {
         }
 
         sb.append("\nHistórico recente da conversa:\n");
-        for (WhatsAppMessage m : transcript) {
-            String who = m.getDirection() == WhatsAppMessageDirection.INBOUND ? "Cliente" : "Atendimento";
+        for (ConversationMessage m : transcript) {
+            String who = m.getDirection() == MessageDirection.INBOUND ? "Cliente" : "Atendimento";
             sb.append(who).append(": ").append(m.getContent()).append('\n');
         }
 
@@ -383,7 +408,7 @@ public class ConversationAgentProcessor {
         memory.setStructuredPreferences(objectMapper.writeValueAsString(merged));
     }
 
-    private void performHandoff(Lead lead, WhatsAppConversation conversation, String reason) {
+    private void performHandoff(Lead lead, Conversation conversation, String reason) {
         conversation.setHandedOffAt(Instant.now());
         conversationJpaRepository.save(conversation);
 

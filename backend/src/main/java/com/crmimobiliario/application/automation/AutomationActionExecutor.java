@@ -4,12 +4,12 @@ import com.crmimobiliario.application.lead.LeadService;
 import com.crmimobiliario.application.notification.EmailNotificationMessage;
 import com.crmimobiliario.application.notification.EmailNotificationPublisher;
 import com.crmimobiliario.application.task.TaskService;
-import com.crmimobiliario.application.whatsapp.WhatsAppOutboundMessageSender;
+import com.crmimobiliario.application.conversation.ConversationOutboundSender;
 import com.crmimobiliario.domain.automation.AutomationActionKind;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
 import com.crmimobiliario.integrations.ai.AiClient;
 import com.crmimobiliario.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -34,9 +34,9 @@ public class AutomationActionExecutor {
     private final LeadService leadService;
     private final EmailNotificationPublisher emailNotificationPublisher;
     private final AiClient aiClient;
-    private final WhatsAppConversationJpaRepository whatsAppConversationJpaRepository;
-    private final WhatsAppInstanceJpaRepository whatsAppInstanceJpaRepository;
-    private final WhatsAppOutboundMessageSender whatsAppOutboundMessageSender;
+    private final ConversationJpaRepository whatsAppConversationJpaRepository;
+    private final ChannelInstanceJpaRepository whatsAppInstanceJpaRepository;
+    private final ConversationOutboundSender whatsAppOutboundMessageSender;
     private final RestClient restClient = RestClient.create();
 
     public Map<String, Object> execute(UUID tenantId, String kind, Map<String, Object> config, Map<String, Object> context) {
@@ -114,10 +114,10 @@ public class AutomationActionExecutor {
         UUID leadId = requireUuidFromContext(context, "leadId");
         String message = interpolate(stringConfig(config, "message", ""), context);
 
-        WhatsAppConversation conversation = whatsAppConversationJpaRepository.findAllByTenantIdAndLeadId(tenantId, leadId).stream()
-                .max(Comparator.comparing(WhatsAppConversation::getLastMessageAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+        Conversation conversation = whatsAppConversationJpaRepository.findAllByTenantIdAndLeadId(tenantId, leadId).stream()
+                .max(Comparator.comparing(Conversation::getLastMessageAt, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .orElseThrow(() -> new BusinessException("Nenhuma conversa de WhatsApp encontrada para este lead"));
-        WhatsAppInstance instance = whatsAppInstanceJpaRepository.findById(conversation.getInstanceId())
+        ChannelInstance instance = whatsAppInstanceJpaRepository.findById(conversation.getInstanceId())
                 .orElseThrow(() -> new BusinessException("Instância de WhatsApp da conversa não encontrada"));
 
         whatsAppOutboundMessageSender.send(instance, conversation, message, null, false);

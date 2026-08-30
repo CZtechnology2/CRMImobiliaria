@@ -6,6 +6,7 @@ public enum LeadSource {
     FACEBOOK_ADS,
     GOOGLE_ADS,
     INSTAGRAM,
+    FACEBOOK_MESSENGER,
     WHATSAPP,
     PORTAL_ZAP,
     PORTAL_VIVAREAL,

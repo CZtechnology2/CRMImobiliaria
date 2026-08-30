@@ -1,19 +1,20 @@
 package com.crmimobiliario.application.whatsapp;
 
+import com.crmimobiliario.domain.conversation.Channel;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.domain.conversation.ConversationMessage;
+import com.crmimobiliario.domain.conversation.MessageStatus;
 import com.crmimobiliario.domain.lead.Lead;
 import com.crmimobiliario.domain.whatsapp.BulkCampaignStatus;
 import com.crmimobiliario.domain.whatsapp.RecipientStatus;
 import com.crmimobiliario.domain.whatsapp.WhatsAppBulkCampaign;
 import com.crmimobiliario.domain.whatsapp.WhatsAppBulkRecipient;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessage;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessageStatus;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkCampaignJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkRecipientJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,10 +37,10 @@ public class WhatsAppBulkSendProcessor {
 
     private final WhatsAppBulkCampaignJpaRepository campaignJpaRepository;
     private final WhatsAppBulkRecipientJpaRepository recipientJpaRepository;
-    private final WhatsAppInstanceJpaRepository instanceJpaRepository;
-    private final WhatsAppConversationJpaRepository conversationJpaRepository;
+    private final ChannelInstanceJpaRepository instanceJpaRepository;
+    private final ConversationJpaRepository conversationJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
-    private final WhatsAppOutboundMessageSender outboundMessageSender;
+    private final WppConnectOutboundSender outboundMessageSender;
 
     @Transactional
     public void markRunning(UUID campaignId) {
@@ -65,7 +66,7 @@ public class WhatsAppBulkSendProcessor {
         }
         WhatsAppBulkCampaign campaign = campaignOpt.get();
         WhatsAppBulkRecipient recipient = recipientOpt.get();
-        WhatsAppInstance instance = instanceJpaRepository.findById(campaign.getInstanceId()).orElse(null);
+        ChannelInstance instance = instanceJpaRepository.findById(campaign.getInstanceId()).orElse(null);
         if (instance == null) {
             recipient.setStatus(RecipientStatus.FAILED);
             recipient.setErrorMessage("Instância não encontrada");
@@ -79,10 +80,10 @@ public class WhatsAppBulkSendProcessor {
                 ? WhatsAppTemplateService.render(campaign.getMessageContent(), leadName(recipient.getLeadId()))
                 : campaign.getMessageContent();
 
-        WhatsAppConversation conversation = findOrCreateConversation(instance, recipient);
-        WhatsAppMessage message = outboundMessageSender.send(instance, conversation, personalizedText, null, false);
+        Conversation conversation = findOrCreateConversation(instance, recipient);
+        ConversationMessage message = outboundMessageSender.send(instance, conversation, personalizedText, null, false);
 
-        if (message.getStatus() == WhatsAppMessageStatus.SENT) {
+        if (message.getStatus() == MessageStatus.SENT) {
             recipient.setStatus(RecipientStatus.SENT);
             recipient.setSentAt(Instant.now());
             campaign.setSentCount(campaign.getSentCount() + 1);
@@ -104,13 +105,14 @@ public class WhatsAppBulkSendProcessor {
         });
     }
 
-    private WhatsAppConversation findOrCreateConversation(WhatsAppInstance instance, WhatsAppBulkRecipient recipient) {
-        return conversationJpaRepository.findByInstanceIdAndContactPhone(instance.getId(), recipient.getPhone())
+    private Conversation findOrCreateConversation(ChannelInstance instance, WhatsAppBulkRecipient recipient) {
+        return conversationJpaRepository.findByInstanceIdAndContactIdentifier(instance.getId(), recipient.getPhone())
                 .orElseGet(() -> {
-                    WhatsAppConversation created = new WhatsAppConversation();
+                    Conversation created = new Conversation();
                     created.setTenantId(instance.getTenantId());
                     created.setInstanceId(instance.getId());
-                    created.setContactPhone(recipient.getPhone());
+                    created.setChannel(Channel.WHATSAPP);
+                    created.setContactIdentifier(recipient.getPhone());
                     created.setLeadId(recipient.getLeadId());
                     return conversationJpaRepository.save(created);
                 });

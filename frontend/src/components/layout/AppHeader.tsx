@@ -20,16 +20,17 @@ const NAV_LINKS = [
   { to: '/pipeline', label: 'Pipeline', permission: 'LEAD_VIEW' },
   { to: '/agenda', label: 'Agenda', permission: 'APPOINTMENT_VIEW' },
   { to: '/tasks', label: 'Tarefas', permission: 'TASK_VIEW' },
-  // Chat interno desativado a pedido do usuário (não fazia sentido nessa forma) —
-  // rota e código continuam existindo, ideia é reaproveitar essa tela para uma
-  // caixa de entrada unificada (WhatsApp + Instagram + Facebook) no futuro.
-  { to: '/whatsapp', label: 'WhatsApp', permission: 'WHATSAPP_VIEW' },
+  // Chat interno desativado a pedido do usuário (usuário-a-usuário, não serve
+  // para contato externo) — rota e código continuam existindo, mas não há link
+  // de navegação para ela. A caixa de entrada omnichannel real é `/inbox`.
+  { to: '/inbox', label: 'Conversas', permission: 'WHATSAPP_VIEW' },
   { to: '/properties', label: 'Imóveis', permission: 'PROPERTY_VIEW' },
   { to: '/clients', label: 'Clientes', permission: 'CLIENT_VIEW' },
   { to: '/automations', label: 'Automações', permission: 'AUTOMATION_VIEW' },
   { to: '/users', label: 'Usuários', permission: 'USER_VIEW' },
   { to: '/integrations', label: 'Integrações', permission: 'INTEGRATIONS_MANAGE' },
   { to: '/whatsapp/settings', label: 'WhatsApp (config)', permission: 'WHATSAPP_MANAGE' },
+  { to: '/meta/settings', label: 'Instagram/Messenger', permission: 'WHATSAPP_MANAGE' },
 ]
 
 export function AppHeader() {

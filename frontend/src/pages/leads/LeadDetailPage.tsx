@@ -8,7 +8,7 @@ import { LeadAttachmentsTab } from '@/components/leads/LeadAttachmentsTab'
 import { LeadNotesTab } from '@/components/leads/LeadNotesTab'
 import { LeadTagsSection } from '@/components/leads/LeadTagsSection'
 import { LeadTimelineTab } from '@/components/leads/LeadTimelineTab'
-import { LeadWhatsAppTab } from '@/components/leads/LeadWhatsAppTab'
+import { LeadConversationsTab } from '@/components/leads/LeadConversationsTab'
 import { MergeLeadDialog } from '@/components/leads/MergeLeadDialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDeleteLead, useLeadDetail } from '@/hooks/useLeads'
@@ -126,12 +126,12 @@ export function LeadDetailPage() {
           <TabsTrigger value="notes">Notas ({notes.length})</TabsTrigger>
           <TabsTrigger value="timeline">Histórico ({activities.length})</TabsTrigger>
           <TabsTrigger value="attachments">Anexos ({attachments.length})</TabsTrigger>
-          <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
+          <TabsTrigger value="conversations">Conversas</TabsTrigger>
         </TabsList>
         <TabsContent value="notes"><LeadNotesTab leadId={lead.id} notes={notes} /></TabsContent>
         <TabsContent value="timeline"><LeadTimelineTab activities={activities} /></TabsContent>
         <TabsContent value="attachments"><LeadAttachmentsTab leadId={lead.id} attachments={attachments} /></TabsContent>
-        <TabsContent value="whatsapp"><LeadWhatsAppTab leadId={lead.id} /></TabsContent>
+        <TabsContent value="conversations"><LeadConversationsTab leadId={lead.id} /></TabsContent>
       </Tabs>
     </div>
   )

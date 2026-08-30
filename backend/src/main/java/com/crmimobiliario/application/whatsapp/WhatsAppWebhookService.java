@@ -8,6 +8,12 @@ import com.crmimobiliario.application.automation.AutomationTriggerMessage;
 import com.crmimobiliario.application.automation.AutomationTriggerPublisher;
 import com.crmimobiliario.application.notification.NotificationService;
 import com.crmimobiliario.domain.automation.AutomationTriggerType;
+import com.crmimobiliario.domain.conversation.Channel;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.domain.conversation.ConversationMessage;
+import com.crmimobiliario.domain.conversation.MessageDirection;
+import com.crmimobiliario.domain.conversation.MessageStatus;
 import com.crmimobiliario.domain.lead.Lead;
 import com.crmimobiliario.domain.lead.LeadActivity;
 import com.crmimobiliario.domain.lead.LeadActivityType;
@@ -15,17 +21,12 @@ import com.crmimobiliario.domain.lead.LeadStatus;
 import com.crmimobiliario.domain.notification.NotificationType;
 import com.crmimobiliario.domain.whatsapp.AutoReplyTriggerType;
 import com.crmimobiliario.domain.whatsapp.WhatsAppAutoReplyRule;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessage;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessageDirection;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessageStatus;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadActivityJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppAutoReplyRuleJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppMessageJpaRepository;
 import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.realtime.RealtimeEventPublisher;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
@@ -44,8 +45,8 @@ import java.util.Map;
  * Processa os eventos que o WPPConnect envia de volta para o webhook da
  * instância. Chamado pelo {@code WhatsAppWebhookController} — o token da
  * instância já foi resolvido pelo controller (ver comentário na migration V8
- * sobre a ausência de RLS em whatsapp_instances), então aqui já operamos com
- * {@link TenantContext} definido.
+ * sobre a ausência de RLS em whatsapp_instances/channel_instances), então
+ * aqui já operamos com {@link TenantContext} definido.
  *
  * Diferente da Evolution API, o WPPConnect não envelopa o payload em
  * {@code data} — o evento e a sessão são mesclados no nível raiz junto com os
@@ -65,13 +66,13 @@ import java.util.Map;
 @Slf4j
 public class WhatsAppWebhookService {
 
-    private final WhatsAppInstanceJpaRepository instanceJpaRepository;
-    private final WhatsAppConversationJpaRepository conversationJpaRepository;
-    private final WhatsAppMessageJpaRepository messageJpaRepository;
+    private final ChannelInstanceJpaRepository instanceJpaRepository;
+    private final ConversationJpaRepository conversationJpaRepository;
+    private final ConversationMessageJpaRepository messageJpaRepository;
     private final WhatsAppAutoReplyRuleJpaRepository autoReplyRuleJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
     private final LeadActivityJpaRepository leadActivityJpaRepository;
-    private final WhatsAppOutboundMessageSender outboundMessageSender;
+    private final WppConnectOutboundSender outboundMessageSender;
     private final NotificationService notificationService;
     private final RealtimeEventPublisher realtimeEventPublisher;
     private final MessageAiAnalysisPublisher messageAiAnalysisPublisher;
@@ -80,7 +81,7 @@ public class WhatsAppWebhookService {
 
     @Transactional
     public void handleWebhook(String webhookToken, JsonNode payload) {
-        WhatsAppInstance instance = instanceJpaRepository.findByWebhookToken(webhookToken)
+        ChannelInstance instance = instanceJpaRepository.findByWebhookToken(webhookToken)
                 .orElseThrow(() -> new ResourceNotFoundException("Instância de WhatsApp não encontrada"));
 
         try {
@@ -100,7 +101,7 @@ public class WhatsAppWebhookService {
         }
     }
 
-    private void handleInboundMessage(WhatsAppInstance instance, JsonNode payload) {
+    private void handleInboundMessage(ChannelInstance instance, JsonNode payload) {
         if (boolOrFalse(payload, "fromMe")) {
             return; // eco da nossa própria mensagem enviada; já registrada em sendMessage()
         }
@@ -120,7 +121,7 @@ public class WhatsAppWebhookService {
             text = "[mensagem sem suporte a texto]";
         }
 
-        WhatsAppConversation conversation = conversationJpaRepository.findByInstanceIdAndContactPhone(instance.getId(), phone)
+        Conversation conversation = conversationJpaRepository.findByInstanceIdAndContactIdentifier(instance.getId(), phone)
                 .orElseGet(() -> createConversation(instance, phone, pushName));
 
         if (conversation.getContactName() == null && pushName != null) {
@@ -129,12 +130,12 @@ public class WhatsAppWebhookService {
         conversation.setLastMessageAt(Instant.now());
         conversationJpaRepository.save(conversation);
 
-        WhatsAppMessage message = new WhatsAppMessage();
+        ConversationMessage message = new ConversationMessage();
         message.setTenantId(instance.getTenantId());
         message.setConversationId(conversation.getId());
-        message.setDirection(WhatsAppMessageDirection.INBOUND);
+        message.setDirection(MessageDirection.INBOUND);
         message.setContent(text);
-        message.setStatus(WhatsAppMessageStatus.DELIVERED);
+        message.setStatus(MessageStatus.DELIVERED);
         message.setProviderMessageId(messageId);
         message = messageJpaRepository.save(message);
         messageAiAnalysisPublisher.publish(new MessageAiAnalysisMessage(instance.getTenantId(), message.getId()));
@@ -162,7 +163,7 @@ public class WhatsAppWebhookService {
      * (diferente da resposta HTTP de start-session), por isso a mesma
      * normalização de {@code WppConnectApiClient#asDataUri}.
      */
-    private void handleQrCodeRotated(WhatsAppInstance instance, JsonNode payload) {
+    private void handleQrCodeRotated(ChannelInstance instance, JsonNode payload) {
         String qrCode = textOrNull(payload, "qrcode");
         if (qrCode == null) {
             return;
@@ -172,7 +173,7 @@ public class WhatsAppWebhookService {
         instanceJpaRepository.save(instance);
     }
 
-    private void handlePhoneCodeRotated(WhatsAppInstance instance, JsonNode payload) {
+    private void handlePhoneCodeRotated(ChannelInstance instance, JsonNode payload) {
         String phoneCode = textOrNull(payload, "phoneCode");
         if (phoneCode == null) {
             return;
@@ -182,7 +183,7 @@ public class WhatsAppWebhookService {
         instanceJpaRepository.save(instance);
     }
 
-    private void notifyResponsibleAgent(WhatsAppInstance instance, WhatsAppConversation conversation, String pushName, String phone, String text) {
+    private void notifyResponsibleAgent(ChannelInstance instance, Conversation conversation, String pushName, String phone, String text) {
         if (conversation.getLeadId() == null) {
             return;
         }
@@ -200,22 +201,23 @@ public class WhatsAppWebhookService {
         return text.length() <= maxLength ? text : text.substring(0, maxLength - 1) + "…";
     }
 
-    private WhatsAppConversation createConversation(WhatsAppInstance instance, String phone, String pushName) {
-        WhatsAppConversation conversation = new WhatsAppConversation();
+    private Conversation createConversation(ChannelInstance instance, String phone, String pushName) {
+        Conversation conversation = new Conversation();
         conversation.setTenantId(instance.getTenantId());
         conversation.setInstanceId(instance.getId());
-        conversation.setContactPhone(phone);
+        conversation.setChannel(Channel.WHATSAPP);
+        conversation.setContactIdentifier(phone);
         conversation.setContactName(pushName);
         conversation = conversationJpaRepository.save(conversation);
 
-        WhatsAppConversation finalConversation = conversation;
+        Conversation finalConversation = conversation;
         leadJpaRepository.findFirstByTenantIdAndPhoneAndStatusNotOrderByCreatedAtDesc(instance.getTenantId(), phone, LeadStatus.MERGED)
                 .ifPresent(lead -> linkAndLogAutoMatch(finalConversation, lead));
 
         return conversation;
     }
 
-    private void linkAndLogAutoMatch(WhatsAppConversation conversation, Lead lead) {
+    private void linkAndLogAutoMatch(Conversation conversation, Lead lead) {
         conversation.setLeadId(lead.getId());
         conversationJpaRepository.save(conversation);
 
@@ -223,11 +225,11 @@ public class WhatsAppWebhookService {
         activity.setTenantId(lead.getTenantId());
         activity.setLeadId(lead.getId());
         activity.setType(LeadActivityType.WHATSAPP_CONVERSATION_STARTED);
-        activity.setDescription("Conversa de WhatsApp iniciada (" + conversation.getContactPhone() + ")");
+        activity.setDescription("Conversa de WhatsApp iniciada (" + conversation.getContactIdentifier() + ")");
         leadActivityJpaRepository.save(activity);
     }
 
-    private void evaluateAutoReply(WhatsAppInstance instance, WhatsAppConversation conversation, String receivedText) {
+    private void evaluateAutoReply(ChannelInstance instance, Conversation conversation, String receivedText) {
         List<WhatsAppAutoReplyRule> rules = new ArrayList<>();
         rules.addAll(autoReplyRuleJpaRepository.findAllByTenantIdAndActiveTrueAndInstanceId(instance.getTenantId(), instance.getId()));
         rules.addAll(autoReplyRuleJpaRepository.findAllByTenantIdAndActiveTrueAndInstanceIdIsNull(instance.getTenantId()));
@@ -243,7 +245,7 @@ public class WhatsAppWebhookService {
         }
     }
 
-    private void sendAutoReply(WhatsAppInstance instance, WhatsAppConversation conversation, String responseMessage) {
+    private void sendAutoReply(ChannelInstance instance, Conversation conversation, String responseMessage) {
         outboundMessageSender.send(instance, conversation, responseMessage, null, false);
     }
 

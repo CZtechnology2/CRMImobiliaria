@@ -2,16 +2,16 @@ package com.crmimobiliario.application.ai;
 
 import com.crmimobiliario.application.notification.NotificationService;
 import com.crmimobiliario.application.task.TaskService;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.domain.conversation.ConversationMessage;
+import com.crmimobiliario.domain.conversation.MessageDirection;
+import com.crmimobiliario.domain.conversation.MessageSentiment;
+import com.crmimobiliario.domain.conversation.MessageUrgency;
 import com.crmimobiliario.domain.lead.Lead;
 import com.crmimobiliario.domain.notification.NotificationType;
-import com.crmimobiliario.domain.whatsapp.MessageSentiment;
-import com.crmimobiliario.domain.whatsapp.MessageUrgency;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessage;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessageDirection;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppMessageJpaRepository;
 import com.crmimobiliario.integrations.ai.AiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,11 +21,11 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Worker da fila {@code message.ai-analysis} (Fase 9): classifica sentimento
- * e urgência de uma mensagem de WhatsApp recebida. Quando a urgência é
- * {@code URGENT}, cria automaticamente uma tarefa para o responsável pelo
- * lead e notifica — os demais níveis (LOW/MEDIUM/HIGH) só ficam registrados
- * na mensagem, sem disparar ação, para não virar spam (mesmo critério já
- * usado em NotificationService.EMAIL_ELIGIBLE_TYPES).
+ * e urgência de uma mensagem recebida. Quando a urgência é {@code URGENT},
+ * cria automaticamente uma tarefa para o responsável pelo lead e notifica —
+ * os demais níveis (LOW/MEDIUM/HIGH) só ficam registrados na mensagem, sem
+ * disparar ação, para não virar spam (mesmo critério já usado em
+ * NotificationService.EMAIL_ELIGIBLE_TYPES).
  */
 @Service
 @RequiredArgsConstructor
@@ -34,12 +34,12 @@ public class MessageAiAnalysisProcessor {
 
     private static final String SYSTEM_PROMPT = """
             Você é um assistente de IA para um CRM imobiliário. Classifique o \
-            sentimento e a urgência de uma mensagem de WhatsApp recebida de um \
+            sentimento e a urgência de uma mensagem recebida de um \
             cliente/lead. Responda ESTRITAMENTE em JSON válido, sem nenhum \
             texto fora do JSON.""";
 
-    private final WhatsAppMessageJpaRepository messageJpaRepository;
-    private final WhatsAppConversationJpaRepository conversationJpaRepository;
+    private final ConversationMessageJpaRepository messageJpaRepository;
+    private final ConversationJpaRepository conversationJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
     private final AiClient aiClient;
     private final TaskService taskService;
@@ -47,8 +47,8 @@ public class MessageAiAnalysisProcessor {
 
     @Transactional
     public void analyze(MessageAiAnalysisMessage analysisMessage) {
-        WhatsAppMessage message = messageJpaRepository.findById(analysisMessage.messageId()).orElse(null);
-        if (message == null || message.getDirection() != WhatsAppMessageDirection.INBOUND) {
+        ConversationMessage message = messageJpaRepository.findById(analysisMessage.messageId()).orElse(null);
+        if (message == null || message.getDirection() != MessageDirection.INBOUND) {
             return;
         }
 
@@ -87,8 +87,8 @@ public class MessageAiAnalysisProcessor {
         }
     }
 
-    private void handleUrgentMessage(WhatsAppMessage message, String reasoning) {
-        WhatsAppConversation conversation = conversationJpaRepository.findById(message.getConversationId()).orElse(null);
+    private void handleUrgentMessage(ConversationMessage message, String reasoning) {
+        Conversation conversation = conversationJpaRepository.findById(message.getConversationId()).orElse(null);
         if (conversation == null || conversation.getLeadId() == null) {
             return;
         }
@@ -97,8 +97,8 @@ public class MessageAiAnalysisProcessor {
             return;
         }
 
-        String title = "Mensagem urgente de " + (conversation.getContactName() != null ? conversation.getContactName() : conversation.getContactPhone());
-        String description = reasoning != null ? reasoning : "A IA classificou esta mensagem de WhatsApp como urgente.";
+        String title = "Mensagem urgente de " + (conversation.getContactName() != null ? conversation.getContactName() : conversation.getContactIdentifier());
+        String description = reasoning != null ? reasoning : "A IA classificou esta mensagem como urgente.";
 
         taskService.createSystemTask(lead.getTenantId(), lead.getResponsibleUserId(), lead.getId(), title, description);
         notificationService.create(lead.getTenantId(), lead.getResponsibleUserId(), NotificationType.URGENT_MESSAGE_DETECTED,

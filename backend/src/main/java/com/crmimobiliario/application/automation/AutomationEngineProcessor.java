@@ -7,16 +7,16 @@ import com.crmimobiliario.domain.automation.AutomationExecutionStep;
 import com.crmimobiliario.domain.automation.AutomationFlow;
 import com.crmimobiliario.domain.automation.AutomationNodeType;
 import com.crmimobiliario.domain.automation.AutomationStepStatus;
+import com.crmimobiliario.domain.conversation.Conversation;
+import com.crmimobiliario.domain.conversation.ConversationMessage;
 import com.crmimobiliario.domain.lead.Lead;
-import com.crmimobiliario.domain.whatsapp.WhatsAppConversation;
-import com.crmimobiliario.domain.whatsapp.WhatsAppMessage;
 import com.crmimobiliario.infrastructure.persistence.AppointmentJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.AutomationExecutionJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.AutomationExecutionStepJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.AutomationFlowJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
+import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppConversationJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppMessageJpaRepository;
 import com.crmimobiliario.realtime.RealtimeEventPublisher;
 import com.crmimobiliario.shared.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -49,8 +49,8 @@ public class AutomationEngineProcessor {
     private final AutomationExecutionJpaRepository automationExecutionJpaRepository;
     private final AutomationExecutionStepJpaRepository automationExecutionStepJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
-    private final WhatsAppMessageJpaRepository whatsAppMessageJpaRepository;
-    private final WhatsAppConversationJpaRepository whatsAppConversationJpaRepository;
+    private final ConversationMessageJpaRepository whatsAppMessageJpaRepository;
+    private final ConversationJpaRepository whatsAppConversationJpaRepository;
     private final AppointmentJpaRepository appointmentJpaRepository;
     private final AutomationConditionEvaluator conditionEvaluator;
     private final AutomationActionExecutor actionExecutor;
@@ -260,7 +260,7 @@ public class AutomationEngineProcessor {
     }
 
     private Map<String, Object> messageContext(UUID messageId) {
-        WhatsAppMessage message = whatsAppMessageJpaRepository.findById(messageId).orElse(null);
+        ConversationMessage message = whatsAppMessageJpaRepository.findById(messageId).orElse(null);
         if (message == null) {
             return null;
         }
@@ -268,7 +268,7 @@ public class AutomationEngineProcessor {
         context.put("messageId", message.getId().toString());
         context.put("messageContent", message.getContent());
 
-        WhatsAppConversation conversation = whatsAppConversationJpaRepository.findById(message.getConversationId()).orElse(null);
+        Conversation conversation = whatsAppConversationJpaRepository.findById(message.getConversationId()).orElse(null);
         if (conversation != null && conversation.getLeadId() != null) {
             Map<String, Object> leadContext = leadContext(conversation.getLeadId());
             if (leadContext != null) {

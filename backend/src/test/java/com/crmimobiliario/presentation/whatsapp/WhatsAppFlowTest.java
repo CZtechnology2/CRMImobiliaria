@@ -1,7 +1,7 @@
 package com.crmimobiliario.presentation.whatsapp;
 
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.integrations.whatsapp.WppConnectApiClient;
 import com.crmimobiliario.integrations.whatsapp.WppConnectInstanceResult;
 import com.crmimobiliario.integrations.whatsapp.WppConnectSendResult;
@@ -46,7 +46,7 @@ class WhatsAppFlowTest {
     private WppConnectApiClient wppConnectApiClient;
 
     @Autowired
-    private WhatsAppInstanceJpaRepository whatsAppInstanceJpaRepository;
+    private ChannelInstanceJpaRepository whatsAppInstanceJpaRepository;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -84,9 +84,9 @@ class WhatsAppFlowTest {
         HttpResponse<String> webhookResponse = post("/api/v1/webhooks/whatsapp/" + webhookToken, null, payload);
         assertThat(webhookResponse.statusCode()).isEqualTo(200);
 
-        JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations?leadId=" + leadId, token).body());
+        JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations?leadId=" + leadId, token).body());
         assertThat(conversations).hasSize(1);
-        assertThat(conversations.get(0).get("contactPhone").asText()).isEqualTo(phone);
+        assertThat(conversations.get(0).get("contactIdentifier").asText()).isEqualTo(phone);
 
         JsonNode leadDetail = objectMapper.readTree(get("/api/v1/leads/" + leadId, token).body());
         List<String> activityTypes = new ArrayList<>();
@@ -105,17 +105,17 @@ class WhatsAppFlowTest {
         post("/api/v1/webhooks/whatsapp/" + webhookToken, null,
                 inboundMessagePayload("inst-" + suffix, phone, "Oi, tudo bem?", "wamid-a-" + suffix));
 
-        JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+        JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
         String conversationId = conversations.get(0).get("id").asText();
 
-        HttpResponse<String> sendResponse = post("/api/v1/whatsapp/conversations/" + conversationId + "/messages", token,
+        HttpResponse<String> sendResponse = post("/api/v1/conversations/" + conversationId + "/messages", token,
                 Map.of("content", "Olá! Sim, temos disponibilidade para visita."));
         assertThat(sendResponse.statusCode()).isEqualTo(201);
         JsonNode sentMessage = objectMapper.readTree(sendResponse.body());
         assertThat(sentMessage.get("status").asText()).isEqualTo("SENT");
         assertThat(sentMessage.get("direction").asText()).isEqualTo("OUTBOUND");
 
-        JsonNode detail = objectMapper.readTree(get("/api/v1/whatsapp/conversations/" + conversationId, token).body());
+        JsonNode detail = objectMapper.readTree(get("/api/v1/conversations/" + conversationId, token).body());
         assertThat(detail.get("messages")).hasSize(2);
     }
 
@@ -137,9 +137,9 @@ class WhatsAppFlowTest {
         post("/api/v1/webhooks/whatsapp/" + webhookToken, null,
                 inboundMessagePayload("inst-" + suffix, phone, "Quero visitar o imóvel", "wamid-b-" + suffix));
 
-        JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+        JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
         String conversationId = conversations.get(0).get("id").asText();
-        JsonNode detail = objectMapper.readTree(get("/api/v1/whatsapp/conversations/" + conversationId, token).body());
+        JsonNode detail = objectMapper.readTree(get("/api/v1/conversations/" + conversationId, token).body());
         JsonNode messages = detail.get("messages");
         assertThat(messages).hasSize(2);
         assertThat(messages.get(1).get("direction").asText()).isEqualTo("OUTBOUND");
@@ -216,7 +216,7 @@ class WhatsAppFlowTest {
     }
 
     private String webhookTokenFor(String instanceId) {
-        WhatsAppInstance instance = whatsAppInstanceJpaRepository.findById(java.util.UUID.fromString(instanceId))
+        ChannelInstance instance = whatsAppInstanceJpaRepository.findById(java.util.UUID.fromString(instanceId))
                 .orElseThrow(() -> new IllegalStateException("Instância não encontrada no banco: " + instanceId));
         return instance.getWebhookToken();
     }

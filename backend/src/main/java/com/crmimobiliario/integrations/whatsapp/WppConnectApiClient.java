@@ -27,7 +27,7 @@ import java.util.Map;
  * nome da sessão embutido, então sempre falhava com 401 — confirmado testando
  * contra uma instância real deste serviço. Por isso {@link #createInstance}
  * guarda o {@code full} inteiro como token (ver
- * {@code WhatsAppInstance#providerToken}) e todo método autenticado depois
+ * {@code ChannelInstance#providerToken}) e todo método autenticado depois
  * dele usa só esse token na URL, sem precisar mais do nome da sessão.
  *
  * Também foi preciso forçar HTTP/1.1 explicitamente no cliente: o HttpClient

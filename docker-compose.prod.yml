@@ -75,9 +75,13 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:*}
       STORAGE_BASE_PATH: /data/uploads
       WPPCONNECT_URL: http://wppconnect:21465
       WPPCONNECT_SECRET_KEY: ${WPPCONNECT_SECRET_KEY}
+      META_GRAPH_API_BASE_URL: ${META_GRAPH_API_BASE_URL:-https://graph.facebook.com/v20.0}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-changeme}
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME}
@@ -117,6 +121,19 @@ services:
     depends_on:
       - frontend
       - backend
+
+  # Túnel público gratuito (Cloudflare Tunnel) para o QA acessar este
+  # ambiente sem precisar de VPS — expõe só o nginx (porta 80, único ponto
+  # de entrada), nunca os bancos/filas diretamente. Conexão 100% de saída
+  # (outbound): não precisa abrir porta nenhuma no roteador/firewall local.
+  # Criado e roteado pro subdomínio direto no painel Zero Trust da Cloudflare
+  # (Networks > Tunnels) — o CLOUDFLARE_TUNNEL_TOKEN vem de lá. Ver .env.example.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - nginx
 
 volumes:
   postgres_data:

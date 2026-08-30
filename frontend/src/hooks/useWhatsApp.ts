@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  assumeConversation,
   connectInstance,
   createAutoReplyRule,
   createBulkCampaign,
@@ -11,25 +10,17 @@ import {
   fetchAutoReplyRules,
   fetchBulkCampaignDetail,
   fetchBulkCampaigns,
-  fetchConversationDetail,
-  fetchConversations,
   fetchInstances,
   fetchTemplates,
-  linkConversationToLead,
   refreshInstanceQrCode,
-  sendWhatsAppMessage,
   setInstanceAiAgentEnabled,
-  summarizeConversation,
   syncInstanceStatus,
-  transferConversation,
   updateAutoReplyRule,
   updateTemplate,
 } from '@/services/whatsapp.service'
 import type { CreateBulkCampaignPayload, WhatsAppAutoReplyRulePayload, WhatsAppTemplatePayload } from '@/types/whatsapp'
 
 const INSTANCES_KEY = ['whatsapp', 'instances']
-const CONVERSATIONS_KEY = ['whatsapp', 'conversations']
-const conversationDetailKey = (id: string) => ['whatsapp', 'conversations', id]
 const TEMPLATES_KEY = ['whatsapp', 'templates']
 const AUTO_REPLY_KEY = ['whatsapp', 'auto-reply-rules']
 const CAMPAIGNS_KEY = ['whatsapp', 'bulk-campaigns']
@@ -77,70 +68,6 @@ export function useSetInstanceAiAgentEnabled() {
   return useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => setInstanceAiAgentEnabled(id, enabled),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: INSTANCES_KEY }),
-  })
-}
-
-export function useWhatsAppConversations(leadId?: string) {
-  return useQuery({
-    queryKey: [...CONVERSATIONS_KEY, leadId ?? null],
-    queryFn: () => fetchConversations(leadId),
-    refetchInterval: 5000,
-  })
-}
-
-export function useWhatsAppConversationDetail(id: string | undefined) {
-  return useQuery({
-    queryKey: conversationDetailKey(id ?? ''),
-    queryFn: () => fetchConversationDetail(id as string),
-    enabled: !!id,
-    refetchInterval: 3000,
-  })
-}
-
-export function useSendWhatsAppMessage(conversationId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (content: string) => sendWhatsAppMessage(conversationId, content),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: conversationDetailKey(conversationId) })
-      queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
-    },
-  })
-}
-
-export function useSummarizeConversation(conversationId: string) {
-  return useMutation({
-    mutationFn: () => summarizeConversation(conversationId),
-  })
-}
-
-export function useLinkConversationToLead(conversationId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (leadId: string) => linkConversationToLead(conversationId, leadId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: conversationDetailKey(conversationId) })
-      queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
-    },
-  })
-}
-
-export function useTransferConversation(conversationId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (userId: string) => transferConversation(conversationId, userId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
-  })
-}
-
-export function useAssumeConversation(conversationId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => assumeConversation(conversationId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: conversationDetailKey(conversationId) })
-      queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
-    },
   })
 }
 

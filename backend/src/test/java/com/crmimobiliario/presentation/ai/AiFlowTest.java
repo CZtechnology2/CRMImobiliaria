@@ -1,7 +1,7 @@
 package com.crmimobiliario.presentation.ai;
 
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.integrations.ai.AiClient;
 import com.crmimobiliario.integrations.whatsapp.WppConnectApiClient;
 import com.crmimobiliario.integrations.whatsapp.WppConnectInstanceResult;
@@ -48,7 +48,7 @@ class AiFlowTest {
     private WppConnectApiClient wppConnectApiClient;
 
     @Autowired
-    private WhatsAppInstanceJpaRepository whatsAppInstanceJpaRepository;
+    private ChannelInstanceJpaRepository whatsAppInstanceJpaRepository;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -164,12 +164,12 @@ class AiFlowTest {
         post("/api/v1/webhooks/whatsapp/" + webhookToken, null,
                 inboundMessagePayload(phone, "Quero saber mais sobre o apartamento", "wamid-conv-" + suffix));
 
-        JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+        JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
         String conversationId = conversations.get(0).get("id").asText();
 
         when(aiClient.complete(any(), any())).thenReturn("Cliente quer mais detalhes sobre o apartamento; próximo passo: enviar ficha técnica.");
 
-        HttpResponse<String> response = get("/api/v1/whatsapp/conversations/" + conversationId + "/ai/summary", token);
+        HttpResponse<String> response = get("/api/v1/conversations/" + conversationId + "/ai/summary", token);
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode body = objectMapper.readTree(response.body());
         assertThat(body.get("summary").asText()).contains("apartamento");
@@ -232,7 +232,7 @@ class AiFlowTest {
     }
 
     private String webhookTokenFor(String instanceId) {
-        WhatsAppInstance instance = whatsAppInstanceJpaRepository.findById(java.util.UUID.fromString(instanceId))
+        ChannelInstance instance = whatsAppInstanceJpaRepository.findById(java.util.UUID.fromString(instanceId))
                 .orElseThrow(() -> new IllegalStateException("Instância não encontrada no banco: " + instanceId));
         return instance.getWebhookToken();
     }

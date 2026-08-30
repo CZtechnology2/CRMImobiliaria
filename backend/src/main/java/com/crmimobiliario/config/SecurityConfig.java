@@ -5,6 +5,7 @@ import com.crmimobiliario.security.JwtTokenProvider;
 import com.crmimobiliario.security.RestAccessDeniedHandler;
 import com.crmimobiliario.security.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -40,6 +41,7 @@ public class SecurityConfig {
             "/api/v1/webhooks/ingest/**",
             "/api/v1/appointments/calendar/*.ics",
             "/api/v1/webhooks/whatsapp/**",
+            "/api/v1/webhooks/meta",
             "/ws/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
@@ -49,6 +51,16 @@ public class SecurityConfig {
     private final JwtTokenProvider jwtTokenProvider;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+
+    // Navegadores enviam o header Origin em toda requisição não-GET/HEAD,
+    // mesmo quando é a própria origem (não é exclusivo de chamada
+    // cross-origin) — o Spring Security rejeita com 403 "Invalid CORS
+    // request" se esse Origin não bater com um padrão permitido aqui, mesmo
+    // sendo o mesmo domínio da página. Por isso a lista precisa incluir todo
+    // domínio público de verdade usado para acessar o sistema (túnel,
+    // domínio próprio etc.), não só localhost.
+    @Value("#{'${app.security.allowed-origins}'.split(',')}")
+    private List<String> allowedOriginPatterns;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -74,7 +86,7 @@ public class SecurityConfig {
 
     private CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("http://localhost:*"));
+        configuration.setAllowedOriginPatterns(allowedOriginPatterns);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

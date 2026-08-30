@@ -1,14 +1,9 @@
 import type { EntityRef } from '@/types/lead'
 
 export type WhatsAppInstanceStatus = 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'
-export type WhatsAppMessageDirection = 'INBOUND' | 'OUTBOUND'
-export type WhatsAppMessageStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED'
-export type WhatsAppHandlingMode = 'AI' | 'HUMAN'
 export type AutoReplyTriggerType = 'KEYWORD' | 'ANY_MESSAGE'
 export type BulkCampaignStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED'
-export type MessageSentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE'
-export type MessageUrgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
 
 export const WHATSAPP_INSTANCE_STATUS_LABELS: Record<WhatsAppInstanceStatus, string> = {
   CONNECTING: 'Aguardando pareamento',
@@ -33,37 +28,6 @@ export interface WhatsAppInstanceRecord {
   aiAgentEnabled: boolean
   lastConnectedAt: string | null
   createdAt: string
-}
-
-export interface WhatsAppMessageRecord {
-  id: string
-  direction: WhatsAppMessageDirection
-  content: string
-  status: WhatsAppMessageStatus
-  sentiment: MessageSentiment | null
-  urgency: MessageUrgency | null
-  aiGenerated: boolean
-  sender: EntityRef | null
-  createdAt: string
-}
-
-export interface WhatsAppConversationRecord {
-  id: string
-  instance: EntityRef
-  contactPhone: string
-  contactName: string | null
-  lead: EntityRef | null
-  responsible: EntityRef | null
-  lastMessage: WhatsAppMessageRecord | null
-  lastMessageAt: string | null
-  handedOffAt: string | null
-  handlingMode: WhatsAppHandlingMode
-  createdAt: string
-}
-
-export interface WhatsAppConversationDetail {
-  conversation: WhatsAppConversationRecord
-  messages: WhatsAppMessageRecord[]
 }
 
 export interface WhatsAppTemplateRecord {

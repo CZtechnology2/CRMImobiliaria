@@ -6,12 +6,12 @@ import com.crmimobiliario.domain.whatsapp.BulkCampaignStatus;
 import com.crmimobiliario.domain.whatsapp.RecipientStatus;
 import com.crmimobiliario.domain.whatsapp.WhatsAppBulkCampaign;
 import com.crmimobiliario.domain.whatsapp.WhatsAppBulkRecipient;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
 import com.crmimobiliario.domain.whatsapp.WhatsAppTemplate;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkCampaignJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkRecipientJpaRepository;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppTemplateJpaRepository;
 import com.crmimobiliario.security.AuthenticatedUser;
 import com.crmimobiliario.shared.exception.BusinessException;
@@ -41,7 +41,7 @@ public class WhatsAppBulkCampaignService {
 
     private final WhatsAppBulkCampaignJpaRepository campaignJpaRepository;
     private final WhatsAppBulkRecipientJpaRepository recipientJpaRepository;
-    private final WhatsAppInstanceJpaRepository instanceJpaRepository;
+    private final ChannelInstanceJpaRepository instanceJpaRepository;
     private final WhatsAppTemplateJpaRepository templateJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
     private final WhatsAppBulkSendPublisher bulkSendPublisher;
@@ -61,7 +61,7 @@ public class WhatsAppBulkCampaignService {
 
     @Transactional
     public WhatsAppBulkCampaignResponse createCampaign(CreateBulkCampaignRequest request, AuthenticatedUser actor) {
-        WhatsAppInstance instance = instanceJpaRepository.findByIdAndTenantId(request.instanceId(), actor.tenantId())
+        ChannelInstance instance = instanceJpaRepository.findByIdAndTenantId(request.instanceId(), actor.tenantId())
                 .orElseThrow(() -> new BusinessException("Instância informada não pertence ao seu tenant"));
 
         String messageContent = resolveMessageContent(request, actor);

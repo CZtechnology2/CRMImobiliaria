@@ -1,7 +1,7 @@
 package com.crmimobiliario.presentation.ai;
 
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.integrations.ai.AiClient;
 import com.crmimobiliario.integrations.whatsapp.WppConnectApiClient;
@@ -57,7 +57,7 @@ class ConversationAgentFlowTest {
     private WppConnectApiClient wppConnectApiClient;
 
     @Autowired
-    private WhatsAppInstanceJpaRepository whatsAppInstanceJpaRepository;
+    private ChannelInstanceJpaRepository whatsAppInstanceJpaRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -166,14 +166,14 @@ class ConversationAgentFlowTest {
         String conversationId = waitForConversationIdByPhone(phone, token);
         waitForMessageCount(conversationId, token, 2);
 
-        HttpResponse<String> assumeResponse = post("/api/v1/whatsapp/conversations/" + conversationId + "/assume", token, Map.of());
+        HttpResponse<String> assumeResponse = post("/api/v1/conversations/" + conversationId + "/assume", token, Map.of());
         assertThat(assumeResponse.statusCode()).isEqualTo(200);
 
         sendInbound(instanceId, phone, "Moro em São Paulo", "wamid-as2-" + suffix);
 
         // Gate roda de forma síncrona no webhook (ver WhatsAppWebhookService.handleInboundMessage):
         // a conversa já está com handedOffAt setado, então a mensagem não deveria nem entrar na fila do agente.
-        JsonNode detail = objectMapper.readTree(get("/api/v1/whatsapp/conversations/" + conversationId, token).body());
+        JsonNode detail = objectMapper.readTree(get("/api/v1/conversations/" + conversationId, token).body());
         assertThat(detail.get("messages")).hasSize(3);
         Mockito.verify(aiClient, times(1)).completeJson(argThat(this::isAgentSystemPrompt), any());
     }
@@ -275,9 +275,9 @@ class ConversationAgentFlowTest {
 
     private String waitForConversationLeadId(String phone, String token) throws Exception {
         for (int i = 0; i < 50; i++) {
-            JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+            JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
             for (JsonNode conversation : conversations) {
-                if (phone.equals(conversation.get("contactPhone").asText()) && !conversation.get("lead").isNull()) {
+                if (phone.equals(conversation.get("contactIdentifier").asText()) && !conversation.get("lead").isNull()) {
                     return conversation.get("lead").get("id").asText();
                 }
             }
@@ -288,9 +288,9 @@ class ConversationAgentFlowTest {
 
     private String waitForConversationIdByPhone(String phone, String token) throws Exception {
         for (int i = 0; i < 50; i++) {
-            JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+            JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
             for (JsonNode conversation : conversations) {
-                if (phone.equals(conversation.get("contactPhone").asText())) {
+                if (phone.equals(conversation.get("contactIdentifier").asText())) {
                     return conversation.get("id").asText();
                 }
             }
@@ -301,9 +301,9 @@ class ConversationAgentFlowTest {
 
     private JsonNode waitForConversationByPhone(String phone, String token) throws Exception {
         for (int i = 0; i < 50; i++) {
-            JsonNode conversations = objectMapper.readTree(get("/api/v1/whatsapp/conversations", token).body());
+            JsonNode conversations = objectMapper.readTree(get("/api/v1/conversations", token).body());
             for (JsonNode conversation : conversations) {
-                if (phone.equals(conversation.get("contactPhone").asText()) && "HUMAN".equals(conversation.get("handlingMode").asText())) {
+                if (phone.equals(conversation.get("contactIdentifier").asText()) && "HUMAN".equals(conversation.get("handlingMode").asText())) {
                     return conversation;
                 }
             }
@@ -325,7 +325,7 @@ class ConversationAgentFlowTest {
 
     private JsonNode waitForMessageCount(String conversationId, String token, int expectedCount) throws Exception {
         for (int i = 0; i < 50; i++) {
-            JsonNode detail = objectMapper.readTree(get("/api/v1/whatsapp/conversations/" + conversationId, token).body());
+            JsonNode detail = objectMapper.readTree(get("/api/v1/conversations/" + conversationId, token).body());
             if (detail.get("messages").size() >= expectedCount) {
                 return detail;
             }
@@ -357,7 +357,7 @@ class ConversationAgentFlowTest {
     }
 
     private String webhookTokenFor(String instanceId) {
-        WhatsAppInstance instance = whatsAppInstanceJpaRepository.findById(UUID.fromString(instanceId))
+        ChannelInstance instance = whatsAppInstanceJpaRepository.findById(UUID.fromString(instanceId))
                 .orElseThrow(() -> new IllegalStateException("Instância não encontrada no banco: " + instanceId));
         return instance.getWebhookToken();
     }

@@ -1,8 +1,8 @@
 package com.crmimobiliario.application.whatsapp;
 
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstance;
-import com.crmimobiliario.domain.whatsapp.WhatsAppInstanceStatus;
-import com.crmimobiliario.infrastructure.persistence.WhatsAppInstanceJpaRepository;
+import com.crmimobiliario.domain.conversation.ChannelInstance;
+import com.crmimobiliario.domain.conversation.ChannelInstanceStatus;
+import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.integrations.whatsapp.WppConnectApiClient;
 import com.crmimobiliario.integrations.whatsapp.WppConnectInstanceResult;
 import com.crmimobiliario.security.AuthenticatedUser;
@@ -27,7 +27,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WhatsAppInstanceService {
 
-    private final WhatsAppInstanceJpaRepository instanceJpaRepository;
+    private final ChannelInstanceJpaRepository instanceJpaRepository;
     private final WppConnectApiClient wppConnectApiClient;
 
     @Value("${app.public-api-url}")
@@ -52,12 +52,12 @@ public class WhatsAppInstanceService {
     public WhatsAppInstanceResponse connectInstance(ConnectInstanceRequest request, AuthenticatedUser actor) {
         String pairingPhoneNumber = normalizePhoneNumber(request.pairingPhoneNumber());
 
-        WhatsAppInstance instance = new WhatsAppInstance();
+        ChannelInstance instance = new ChannelInstance();
         instance.setTenantId(actor.tenantId());
         instance.setName(request.name());
         instance.setProviderInstanceName(generateUniqueProviderName(actor.tenantId(), request.name()));
         instance.setWebhookToken(TokenGenerator.generate());
-        instance.setStatus(WhatsAppInstanceStatus.CONNECTING);
+        instance.setStatus(ChannelInstanceStatus.CONNECTING);
         instance.setPairingPhoneNumber(pairingPhoneNumber);
         instance = instanceJpaRepository.save(instance);
 
@@ -73,13 +73,13 @@ public class WhatsAppInstanceService {
 
     @Transactional
     public WhatsAppInstanceResponse refreshQrCode(UUID id, AuthenticatedUser actor) {
-        WhatsAppInstance instance = findOwned(id, actor);
+        ChannelInstance instance = findOwned(id, actor);
         String webhookUrl = publicApiUrl + "/webhooks/whatsapp/" + instance.getWebhookToken();
         WppConnectInstanceResult result = wppConnectApiClient.refreshQrCode(
                 instance.getProviderToken(), webhookUrl, instance.getPairingPhoneNumber());
         instance.setQrCodeBase64(result.qrCodeBase64());
         instance.setPhonePairingCode(result.phoneCode());
-        instance.setStatus(WhatsAppInstanceStatus.CONNECTING);
+        instance.setStatus(ChannelInstanceStatus.CONNECTING);
         instance.setUpdatedAt(Instant.now());
         return toResponse(instanceJpaRepository.save(instance));
     }
@@ -109,14 +109,14 @@ public class WhatsAppInstanceService {
 
     @Transactional
     public WhatsAppInstanceResponse syncStatus(UUID id, AuthenticatedUser actor) {
-        WhatsAppInstance instance = findOwned(id, actor);
+        ChannelInstance instance = findOwned(id, actor);
         applyState(instance, wppConnectApiClient.getConnectionState(instance.getProviderToken()));
         return toResponse(instanceJpaRepository.save(instance));
     }
 
     @Transactional
     public WhatsAppInstanceResponse setAiAgentEnabled(UUID id, boolean enabled, AuthenticatedUser actor) {
-        WhatsAppInstance instance = findOwned(id, actor);
+        ChannelInstance instance = findOwned(id, actor);
         instance.setAiAgentEnabled(enabled);
         instance.setUpdatedAt(Instant.now());
         return toResponse(instanceJpaRepository.save(instance));
@@ -124,30 +124,30 @@ public class WhatsAppInstanceService {
 
     @Transactional
     public void disconnectInstance(UUID id, AuthenticatedUser actor) {
-        WhatsAppInstance instance = findOwned(id, actor);
+        ChannelInstance instance = findOwned(id, actor);
         wppConnectApiClient.deleteInstance(instance.getProviderToken());
-        instance.setStatus(WhatsAppInstanceStatus.DISCONNECTED);
+        instance.setStatus(ChannelInstanceStatus.DISCONNECTED);
         instance.setQrCodeBase64(null);
         instance.setPhonePairingCode(null);
         instance.setUpdatedAt(Instant.now());
         instanceJpaRepository.save(instance);
     }
 
-    private void applyState(WhatsAppInstance instance, String state) {
+    private void applyState(ChannelInstance instance, String state) {
         if ("CONNECTED".equals(state)) {
-            instance.setStatus(WhatsAppInstanceStatus.CONNECTED);
+            instance.setStatus(ChannelInstanceStatus.CONNECTED);
             instance.setLastConnectedAt(Instant.now());
             instance.setQrCodeBase64(null);
             instance.setPhonePairingCode(null);
         } else if ("DISCONNECTED".equals(state)) {
-            instance.setStatus(WhatsAppInstanceStatus.DISCONNECTED);
+            instance.setStatus(ChannelInstanceStatus.DISCONNECTED);
         } else {
-            instance.setStatus(WhatsAppInstanceStatus.CONNECTING);
+            instance.setStatus(ChannelInstanceStatus.CONNECTING);
         }
         instance.setUpdatedAt(Instant.now());
     }
 
-    private WhatsAppInstance findOwned(UUID id, AuthenticatedUser actor) {
+    private ChannelInstance findOwned(UUID id, AuthenticatedUser actor) {
         return instanceJpaRepository.findByIdAndTenantId(id, actor.tenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Instância de WhatsApp não encontrada"));
     }
@@ -163,9 +163,9 @@ public class WhatsAppInstanceService {
         return candidate;
     }
 
-    private WhatsAppInstanceResponse toResponse(WhatsAppInstance instance) {
+    private WhatsAppInstanceResponse toResponse(ChannelInstance instance) {
         return new WhatsAppInstanceResponse(
-                instance.getId(), instance.getName(), instance.getPhoneNumber(), instance.getStatus(),
+                instance.getId(), instance.getName(), instance.getExternalAccountId(), instance.getStatus(),
                 instance.getQrCodeBase64(), instance.getPhonePairingCode(), instance.isAiAgentEnabled(),
                 instance.getLastConnectedAt(), instance.getCreatedAt());
     }
