@@ -15,7 +15,10 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        # pgvector/pgvector:pg16, não postgres:16-alpine puro: a migration V13
+        # (memória semântica da IA) precisa da extensão pgvector — mesma
+        # imagem já usada em docker-compose.yml/docker-compose.prod.yml.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: crm_imobiliario
           POSTGRES_USER: crm_user
