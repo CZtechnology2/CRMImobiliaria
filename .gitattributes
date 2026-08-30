@@ -1,0 +1,5 @@
+# Scripts executados dentro de containers Linux precisam de fim de linha LF
+# mesmo quando clonados no Windows (core.autocrlf=true quebraria o shebang).
+*.sh text eol=lf
+docker/postgres/initdb/* text eol=lf
+backend/mvnw text eol=lf
