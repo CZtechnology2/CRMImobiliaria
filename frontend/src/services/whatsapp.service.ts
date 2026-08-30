@@ -1,11 +1,13 @@
 import { api } from '@/services/api'
 import type {
   CreateBulkCampaignPayload,
+  RegisterOptOutPayload,
   WhatsAppAutoReplyRulePayload,
   WhatsAppAutoReplyRuleRecord,
   WhatsAppBulkCampaignDetail,
   WhatsAppBulkCampaignRecord,
   WhatsAppInstanceRecord,
+  WhatsAppOptOutRecord,
   WhatsAppTemplatePayload,
   WhatsAppTemplateRecord,
 } from '@/types/whatsapp'
@@ -90,4 +92,18 @@ export async function fetchBulkCampaignDetail(id: string): Promise<WhatsAppBulkC
 export async function createBulkCampaign(payload: CreateBulkCampaignPayload): Promise<WhatsAppBulkCampaignRecord> {
   const { data } = await api.post<WhatsAppBulkCampaignRecord>('/whatsapp/bulk-campaigns', payload)
   return data
+}
+
+export async function fetchOptOuts(phone?: string): Promise<WhatsAppOptOutRecord[]> {
+  const { data } = await api.get<WhatsAppOptOutRecord[]>('/whatsapp/opt-outs', { params: phone ? { phone } : undefined })
+  return data
+}
+
+export async function createOptOut(payload: RegisterOptOutPayload): Promise<WhatsAppOptOutRecord> {
+  const { data } = await api.post<WhatsAppOptOutRecord>('/whatsapp/opt-outs', payload)
+  return data
+}
+
+export async function deleteOptOut(id: string): Promise<void> {
+  await api.delete(`/whatsapp/opt-outs/${id}`)
 }

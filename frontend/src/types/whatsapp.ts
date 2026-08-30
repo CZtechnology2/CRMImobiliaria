@@ -4,6 +4,13 @@ export type WhatsAppInstanceStatus = 'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'
 export type AutoReplyTriggerType = 'KEYWORD' | 'ANY_MESSAGE'
 export type BulkCampaignStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED'
 export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED'
+export type OptOutSource = 'INBOUND_KEYWORD' | 'MANUAL' | 'COMPLAINT'
+
+export const OPT_OUT_SOURCE_LABELS: Record<OptOutSource, string> = {
+  INBOUND_KEYWORD: 'Pedido do contato',
+  MANUAL: 'Incluído manualmente',
+  COMPLAINT: 'Denúncia',
+}
 
 export const WHATSAPP_INSTANCE_STATUS_LABELS: Record<WhatsAppInstanceStatus, string> = {
   CONNECTING: 'Aguardando pareamento',
@@ -95,4 +102,18 @@ export interface CreateBulkCampaignPayload {
   templateId?: string
   messageContent?: string
   leadIds: string[]
+  appendOptOutFooter?: boolean
+}
+
+export interface WhatsAppOptOutRecord {
+  id: string
+  phone: string
+  reason: string | null
+  source: OptOutSource
+  createdAt: string
+}
+
+export interface RegisterOptOutPayload {
+  phone: string
+  reason?: string
 }

@@ -3,6 +3,7 @@ import { AutoReplyRuleDialog } from '@/components/whatsapp/AutoReplyRuleDialog'
 import { BulkCampaignDialog } from '@/components/whatsapp/BulkCampaignDialog'
 import { ConnectInstanceDialog } from '@/components/whatsapp/ConnectInstanceDialog'
 import { InstanceCard } from '@/components/whatsapp/InstanceCard'
+import { OptOutsTab } from '@/components/whatsapp/OptOutsTab'
 import { TemplateDialog } from '@/components/whatsapp/TemplateDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ export function WhatsAppSettingsPage() {
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="auto-reply">Resposta automática</TabsTrigger>
           <TabsTrigger value="bulk">Disparo em massa</TabsTrigger>
+          <TabsTrigger value="opt-outs">Descadastros</TabsTrigger>
         </TabsList>
 
         <TabsContent value="instances" className="space-y-4">
@@ -121,6 +123,10 @@ export function WhatsAppSettingsPage() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="opt-outs">
+          <OptOutsTab />
         </TabsContent>
       </Tabs>
     </div>

@@ -101,16 +101,20 @@ public class WhatsAppBulkCampaignService {
         return toResponse(campaign);
     }
 
+    private static final String OPT_OUT_FOOTER = "Responda SAIR para não receber mais mensagens.";
+
     private String resolveMessageContent(CreateBulkCampaignRequest request, AuthenticatedUser actor) {
+        String content;
         if (request.templateId() != null) {
             WhatsAppTemplate template = templateJpaRepository.findByIdAndTenantId(request.templateId(), actor.tenantId())
                     .orElseThrow(() -> new BusinessException("Template informado não pertence ao seu tenant"));
-            return template.getContent();
-        }
-        if (request.messageContent() == null || request.messageContent().isBlank()) {
+            content = template.getContent();
+        } else if (request.messageContent() != null && !request.messageContent().isBlank()) {
+            content = request.messageContent();
+        } else {
             throw new BusinessException("Informe um template ou o texto da mensagem");
         }
-        return request.messageContent();
+        return request.appendOptOutFooter() ? content + "\n\n" + OPT_OUT_FOOTER : content;
     }
 
     private WhatsAppBulkCampaign findOwned(UUID id, AuthenticatedUser actor) {

@@ -3,14 +3,17 @@ import {
   connectInstance,
   createAutoReplyRule,
   createBulkCampaign,
+  createOptOut,
   createTemplate,
   deleteAutoReplyRule,
+  deleteOptOut,
   deleteTemplate,
   disconnectInstance,
   fetchAutoReplyRules,
   fetchBulkCampaignDetail,
   fetchBulkCampaigns,
   fetchInstances,
+  fetchOptOuts,
   fetchTemplates,
   refreshInstanceQrCode,
   setInstanceAiAgentEnabled,
@@ -18,13 +21,19 @@ import {
   updateAutoReplyRule,
   updateTemplate,
 } from '@/services/whatsapp.service'
-import type { CreateBulkCampaignPayload, WhatsAppAutoReplyRulePayload, WhatsAppTemplatePayload } from '@/types/whatsapp'
+import type {
+  CreateBulkCampaignPayload,
+  RegisterOptOutPayload,
+  WhatsAppAutoReplyRulePayload,
+  WhatsAppTemplatePayload,
+} from '@/types/whatsapp'
 
 const INSTANCES_KEY = ['whatsapp', 'instances']
 const TEMPLATES_KEY = ['whatsapp', 'templates']
 const AUTO_REPLY_KEY = ['whatsapp', 'auto-reply-rules']
 const CAMPAIGNS_KEY = ['whatsapp', 'bulk-campaigns']
 const campaignDetailKey = (id: string) => ['whatsapp', 'bulk-campaigns', id]
+const optOutsKey = (phone?: string) => ['whatsapp', 'opt-outs', phone ?? '']
 
 export function useWhatsAppInstances() {
   return useQuery({ queryKey: INSTANCES_KEY, queryFn: fetchInstances, refetchInterval: 8000 })
@@ -145,5 +154,25 @@ export function useCreateBulkCampaign() {
   return useMutation({
     mutationFn: (payload: CreateBulkCampaignPayload) => createBulkCampaign(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CAMPAIGNS_KEY }),
+  })
+}
+
+export function useOptOuts(phone?: string) {
+  return useQuery({ queryKey: optOutsKey(phone), queryFn: () => fetchOptOuts(phone) })
+}
+
+export function useCreateOptOut() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: RegisterOptOutPayload) => createOptOut(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['whatsapp', 'opt-outs'] }),
+  })
+}
+
+export function useDeleteOptOut() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteOptOut,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['whatsapp', 'opt-outs'] }),
   })
 }

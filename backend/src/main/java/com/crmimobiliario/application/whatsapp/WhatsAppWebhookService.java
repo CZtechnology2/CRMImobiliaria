@@ -20,6 +20,7 @@ import com.crmimobiliario.domain.lead.LeadActivityType;
 import com.crmimobiliario.domain.lead.LeadStatus;
 import com.crmimobiliario.domain.notification.NotificationType;
 import com.crmimobiliario.domain.whatsapp.AutoReplyTriggerType;
+import com.crmimobiliario.domain.whatsapp.OptOutSource;
 import com.crmimobiliario.domain.whatsapp.WhatsAppAutoReplyRule;
 import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.ConversationJpaRepository;
@@ -78,6 +79,11 @@ public class WhatsAppWebhookService {
     private final MessageAiAnalysisPublisher messageAiAnalysisPublisher;
     private final ConversationAgentPublisher conversationAgentPublisher;
     private final AutomationTriggerPublisher automationTriggerPublisher;
+    private final OptOutKeywordDetector optOutKeywordDetector;
+    private final WhatsAppOptOutGuard optOutGuard;
+
+    private static final String OPT_OUT_CONFIRMATION_MESSAGE =
+            "Você não receberá mais mensagens deste número. Se foi engano, entre em contato para reativar.";
 
     @Transactional
     public void handleWebhook(String webhookToken, JsonNode payload) {
@@ -138,12 +144,22 @@ public class WhatsAppWebhookService {
         message.setStatus(MessageStatus.DELIVERED);
         message.setProviderMessageId(messageId);
         message = messageJpaRepository.save(message);
+
+        realtimeEventPublisher.broadcastTenant(instance.getTenantId(), "whatsapp",
+                Map.of("conversationId", conversation.getId().toString()));
+
+        // Descadastro tem prioridade sobre qualquer outro processamento desta
+        // mensagem: nem IA, nem automação, nem auto-resposta devem rodar em
+        // cima de um "SAIR" — só a confirmação de opt-out é enviada de volta.
+        if (optOutKeywordDetector.matches(text)) {
+            handleOptOutRequest(instance, conversation, phone);
+            return;
+        }
+
         messageAiAnalysisPublisher.publish(new MessageAiAnalysisMessage(instance.getTenantId(), message.getId()));
         automationTriggerPublisher.publish(new AutomationTriggerMessage(instance.getTenantId(), AutomationTriggerType.WHATSAPP_MESSAGE_RECEIVED, message.getId()));
 
         notifyResponsibleAgent(instance, conversation, pushName, phone, text);
-        realtimeEventPublisher.broadcastTenant(instance.getTenantId(), "whatsapp",
-                Map.of("conversationId", conversation.getId().toString()));
 
         boolean aiAgentActive = instance.isAiAgentEnabled() && conversation.getHandedOffAt() == null;
         if (aiAgentActive) {
@@ -151,6 +167,13 @@ public class WhatsAppWebhookService {
         } else {
             evaluateAutoReply(instance, conversation, text);
         }
+    }
+
+    private void handleOptOutRequest(ChannelInstance instance, Conversation conversation, String phone) {
+        optOutGuard.registerOptOut(instance.getTenantId(), phone, "Pediu para parar de receber mensagens", OptOutSource.INBOUND_KEYWORD);
+        log.info("Opt-out registrado via palavra-chave inbound: tenant={}, telefone={}, conversa={}",
+                instance.getTenantId(), phone, conversation.getId());
+        outboundMessageSender.sendSystemMessage(instance, conversation, OPT_OUT_CONFIRMATION_MESSAGE);
     }
 
     /**
