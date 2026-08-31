@@ -147,6 +147,81 @@ class IngestionFlowTest {
     }
 
     @Test
+    void mesmoWebhookEnviado5vezesCriaApenasUmLeadERetryRetornaMesmoLeadId() throws Exception {
+        String suffix = uniqueSuffix();
+        String token = registerTenant("Imobiliária Retry " + suffix, "admin.retry." + suffix + "@example.com");
+        String webhookToken = getWebhookToken(token);
+
+        // Corpo idêntico em todas as 5 tentativas — sem external_id natural
+        // (endpoint genérico), a trava de idempotência cai no hash do payload:
+        // mesmo conteúdo, mesmo hash, mesma reserva.
+        Map<String, Object> payload = Map.of(
+                "name", "Lead Retry " + suffix,
+                "email", "lead.retry." + suffix + "@example.com",
+                "source", "SITE");
+
+        HttpResponse<String> first = post("/api/v1/webhooks/ingest/" + webhookToken, null, payload);
+        assertThat(first.statusCode()).isEqualTo(202);
+        String logId = objectMapper.readTree(first.body()).get("ingestionLogId").asText();
+        JsonNode processedLog = waitForLogStatus(token, logId, "PROCESSED");
+        String leadId = processedLog.get("leadId").asText();
+
+        for (int attempt = 2; attempt <= 5; attempt++) {
+            HttpResponse<String> retry = post("/api/v1/webhooks/ingest/" + webhookToken, null, payload);
+            assertThat(retry.statusCode()).as("tentativa %d deve responder 200, não erro", attempt).isEqualTo(200);
+            JsonNode retryBody = objectMapper.readTree(retry.body());
+            assertThat(retryBody.get("ingestionLogId").asText()).isEqualTo(logId);
+        }
+
+        JsonNode logs = objectMapper.readTree(get("/api/v1/webhooks/config/logs", token).body());
+        int matchingLogs = 0;
+        for (JsonNode logEntry : logs) {
+            if (logEntry.get("id").asText().equals(logId)) {
+                matchingLogs++;
+                assertThat(logEntry.get("leadId").asText()).isEqualTo(leadId);
+            }
+        }
+        assertThat(matchingLogs).as("só deve existir 1 log de ingestão para as 5 tentativas").isEqualTo(1);
+
+        JsonNode leads = objectMapper.readTree(get("/api/v1/leads", token).body());
+        assertThat(leads).hasSize(1);
+        assertThat(leads.get(0).get("id").asText()).isEqualTo(leadId);
+    }
+
+    @Test
+    void reimportarMesmoCsvNaoDuplicaLeads() throws Exception {
+        String suffix = uniqueSuffix();
+        String token = registerTenant("Imobiliária Reimport " + suffix, "admin.reimport." + suffix + "@example.com");
+
+        String csvContent = "nome_completo,email_contato,telefone\n"
+                + "Lead Reimport 1 " + suffix + ",reimport1." + suffix + "@example.com,11999990101\n"
+                + "Lead Reimport 2 " + suffix + ",reimport2." + suffix + "@example.com,11999990102\n";
+        String mappingJson = objectMapper.writeValueAsString(Map.of(
+                "mapping", Map.of("name", "nome_completo", "email", "email_contato", "phone", "telefone"),
+                "defaultSource", "IMPORT"));
+
+        SimpleHttpResponse firstImport = postMultipart("/api/v1/leads/import", token, csvContent, mappingJson);
+        assertThat(firstImport.statusCode()).isEqualTo(200);
+        JsonNode firstResult = objectMapper.readTree(firstImport.body());
+        assertThat(firstResult.get("queuedCount").asInt()).isEqualTo(2);
+        assertThat(firstResult.get("duplicateCount").asInt()).isEqualTo(0);
+
+        JsonNode leadsAfterFirst = pollUntilLeadCount(token, 2);
+        assertThat(leadsAfterFirst).hasSize(2);
+
+        // Mesmo arquivo (mesmo nome, mesmo conteúdo) reimportado — cada linha
+        // gera o mesmo external_id de idempotência da primeira vez.
+        SimpleHttpResponse secondImport = postMultipart("/api/v1/leads/import", token, csvContent, mappingJson);
+        assertThat(secondImport.statusCode()).isEqualTo(200);
+        JsonNode secondResult = objectMapper.readTree(secondImport.body());
+        assertThat(secondResult.get("queuedCount").asInt()).isEqualTo(0);
+        assertThat(secondResult.get("duplicateCount").asInt()).isEqualTo(2);
+
+        JsonNode leadsAfterSecond = objectMapper.readTree(get("/api/v1/leads", token).body());
+        assertThat(leadsAfterSecond).hasSize(2);
+    }
+
+    @Test
     void doisTenantsNaoEnxergamLeadsCapturadosUmDoOutro() throws Exception {
         String suffix = uniqueSuffix();
         String tokenA = registerTenant("Imobiliária IngestIso A " + suffix, "admin.ingestisoa." + suffix + "@example.com");

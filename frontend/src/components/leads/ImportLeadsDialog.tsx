@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useImportLeads, usePreviewImport } from '@/hooks/useIngestion'
 import { LEAD_SOURCE_LABELS, type LeadSource } from '@/types/lead'
+import type { ImportResult } from '@/types/ingestion'
 
 const FIELD_OPTIONS: { key: string; label: string; required?: boolean }[] = [
   { key: 'name', label: 'Nome', required: true },
@@ -29,7 +30,7 @@ export function ImportLeadsDialog() {
   const [file, setFile] = useState<File | null>(null)
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [defaultSource, setDefaultSource] = useState<LeadSource>('IMPORT')
-  const [result, setResult] = useState<{ totalRows: number; queuedCount: number; errorCount: number } | null>(null)
+  const [result, setResult] = useState<ImportResult | null>(null)
 
   const preview = usePreviewImport()
   const importLeads = useImportLeads()
@@ -156,6 +157,7 @@ export function ImportLeadsDialog() {
             <div className="rounded-md border bg-muted/40 p-3 text-sm">
               <p>
                 {result.totalRows} linhas lidas · {result.queuedCount} leads na fila de processamento
+                {result.duplicateCount > 0 && ` · ${result.duplicateCount} já importados antes (ignorados)`}
                 {result.errorCount > 0 && ` · ${result.errorCount} com erro`}.
               </p>
             </div>

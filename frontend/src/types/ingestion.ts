@@ -37,5 +37,6 @@ export interface ImportMapping {
 export interface ImportResult {
   totalRows: number
   queuedCount: number
+  duplicateCount: number
   errorCount: number
 }
