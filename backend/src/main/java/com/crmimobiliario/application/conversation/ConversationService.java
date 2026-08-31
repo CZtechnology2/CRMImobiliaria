@@ -1,6 +1,8 @@
 package com.crmimobiliario.application.conversation;
 
+import com.crmimobiliario.application.audit.AuditService;
 import com.crmimobiliario.application.lead.EntityRef;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.conversation.ChannelInstance;
 import com.crmimobiliario.domain.conversation.Conversation;
 import com.crmimobiliario.domain.conversation.ConversationMessage;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ConversationService {
 
+    private final AuditService auditService;
     private final ConversationJpaRepository conversationJpaRepository;
     private final ConversationMessageJpaRepository messageJpaRepository;
     private final ChannelInstanceJpaRepository instanceJpaRepository;
@@ -130,6 +133,11 @@ public class ConversationService {
                 }
             });
         }
+
+        auditService.record(AuditAction.CONVERSATION_HANDED_OFF, conversation.getId(),
+                "Corretor assumiu a conversa manualmente (IA desativada nesta conversa)", null,
+                java.util.Map.of("conversationId", conversation.getId().toString(),
+                        "leadId", conversation.getLeadId() == null ? "" : conversation.getLeadId().toString()));
 
         return toResponses(List.of(conversation)).get(0);
     }

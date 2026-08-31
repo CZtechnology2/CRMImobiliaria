@@ -1,5 +1,7 @@
 package com.crmimobiliario.application.meta;
 
+import com.crmimobiliario.application.audit.AuditService;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.conversation.Channel;
 import com.crmimobiliario.domain.conversation.ChannelInstance;
 import com.crmimobiliario.domain.conversation.ChannelInstanceStatus;
@@ -33,6 +35,7 @@ public class MetaInstanceService {
 
     private final ChannelInstanceJpaRepository instanceJpaRepository;
     private final MetaGraphApiClient metaGraphApiClient;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<MetaInstanceResponse> listInstances(AuthenticatedUser actor) {
@@ -68,15 +71,24 @@ public class MetaInstanceService {
         instance.setExternalAccountId(request.channel() == Channel.INSTAGRAM ? request.igBusinessAccountId() : request.pageId());
         instance.setStatus(ChannelInstanceStatus.CONNECTED);
         instance.setLastConnectedAt(Instant.now());
-        return toResponse(instanceJpaRepository.save(instance));
+        MetaInstanceResponse response = toResponse(instanceJpaRepository.save(instance));
+        auditService.record(AuditAction.INTEGRATION_CONFIGURED, instance.getId(),
+                "Canal " + instance.getChannel() + " \"" + instance.getName() + "\" conectado", null,
+                java.util.Map.of("channel", instance.getChannel().name(), "status", "CONNECTED"));
+        return response;
     }
 
     @Transactional
     public MetaInstanceResponse setAiAgentEnabled(UUID id, boolean enabled, AuthenticatedUser actor) {
         ChannelInstance instance = findOwned(id, actor);
+        boolean previous = instance.isAiAgentEnabled();
         instance.setAiAgentEnabled(enabled);
         instance.setUpdatedAt(Instant.now());
-        return toResponse(instanceJpaRepository.save(instance));
+        MetaInstanceResponse response = toResponse(instanceJpaRepository.save(instance));
+        auditService.record(AuditAction.AI_AGENT_TOGGLED, instance.getId(),
+                "Agente de IA " + (enabled ? "ligado" : "desligado") + " no canal \"" + instance.getName() + "\"",
+                java.util.Map.of("aiAgentEnabled", previous), java.util.Map.of("aiAgentEnabled", enabled));
+        return response;
     }
 
     @Transactional
@@ -85,6 +97,9 @@ public class MetaInstanceService {
         instance.setStatus(ChannelInstanceStatus.DISCONNECTED);
         instance.setUpdatedAt(Instant.now());
         instanceJpaRepository.save(instance);
+        auditService.record(AuditAction.INTEGRATION_CONFIGURED, instance.getId(),
+                "Canal " + instance.getChannel() + " \"" + instance.getName() + "\" desconectado", null,
+                java.util.Map.of("channel", instance.getChannel().name(), "status", "DISCONNECTED"));
     }
 
     private ChannelInstance findOwned(UUID id, AuthenticatedUser actor) {

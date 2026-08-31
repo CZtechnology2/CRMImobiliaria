@@ -79,6 +79,11 @@ app:
   storage:
     base-path: ${STORAGE_BASE_PATH:./data/uploads}
   public-api-url: ${APP_PUBLIC_API_URL:http://backend:8080/api/v1}
+  audit:
+    # Retenção da trilha de auditoria. A função de expurgo tem um piso interno
+    # de 90 dias — valores menores que isso não têm efeito.
+    retention-months: ${AUDIT_RETENTION_MONTHS:24}
+    retention-cron: ${AUDIT_RETENTION_CRON:0 30 3 * * *}
   whatsapp:
     wppconnect:
       base-url: ${WPPCONNECT_URL:http://wppconnect:21465}
@@ -115,3 +120,7 @@ springdoc:
 logging:
   level:
     com.crmimobiliario: DEBUG
+  # Correlação: o X-Request-Id de cada requisição (ver RequestIdFilter) sai em
+  # todo log. Vazio quando o código roda fora de uma requisição sem contexto.
+  pattern:
+    level: "%5p [req:%X{requestId:-}]"

@@ -2,6 +2,7 @@ package com.crmimobiliario.config;
 
 import com.crmimobiliario.security.JwtAuthenticationFilter;
 import com.crmimobiliario.security.JwtTokenProvider;
+import com.crmimobiliario.security.RequestIdFilter;
 import com.crmimobiliario.security.RestAccessDeniedHandler;
 import com.crmimobiliario.security.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
@@ -74,7 +75,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new RequestIdFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
     }
@@ -89,6 +91,7 @@ public class SecurityConfig {
         configuration.setAllowedOriginPatterns(allowedOriginPatterns);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("X-Request-Id"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

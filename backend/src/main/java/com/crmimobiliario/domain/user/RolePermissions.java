@@ -27,7 +27,8 @@ public final class RolePermissions {
                 Permission.TASK_VIEW, Permission.TASK_CREATE, Permission.TASK_UPDATE, Permission.TASK_DELETE,
                 Permission.CHAT_VIEW, Permission.CHAT_SEND,
                 Permission.WHATSAPP_VIEW, Permission.WHATSAPP_SEND, Permission.WHATSAPP_BULK_SEND, Permission.WHATSAPP_MANAGE,
-                Permission.AUTOMATION_VIEW, Permission.AUTOMATION_MANAGE));
+                Permission.AUTOMATION_VIEW, Permission.AUTOMATION_MANAGE,
+                Permission.AUDIT_VIEW));
 
         BY_ROLE.put(Role.MANAGER, EnumSet.of(
                 Permission.USER_VIEW, Permission.USER_CREATE,

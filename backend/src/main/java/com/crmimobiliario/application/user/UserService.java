@@ -1,5 +1,7 @@
 package com.crmimobiliario.application.user;
 
+import com.crmimobiliario.application.audit.AuditService;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.user.Role;
 import com.crmimobiliario.domain.user.User;
 import com.crmimobiliario.infrastructure.persistence.UserJpaRepository;
@@ -23,6 +25,7 @@ public class UserService {
     private final UserJpaRepository userJpaRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<UserResponse> listUsers(AuthenticatedUser actor) {
@@ -49,7 +52,10 @@ public class UserService {
         user.setCity(request.city());
         user.setCalendarToken(TokenGenerator.generate());
 
-        return userMapper.toResponse(userJpaRepository.save(user));
+        UserResponse response = userMapper.toResponse(userJpaRepository.save(user));
+        auditService.record(AuditAction.USER_CREATED, response.id(),
+                "Usuário \"" + user.getName() + "\" criado com papel " + user.getRole(), null, response);
+        return response;
     }
 
     @Transactional
@@ -58,6 +64,8 @@ public class UserService {
             throw new BusinessException("Não é possível promover um usuário a administrador da plataforma");
         }
         User user = findOwnedUser(id, actor);
+        UserResponse auditBefore = userMapper.toResponse(user);
+        Role previousRole = user.getRole();
         user.setName(request.name());
         user.setRole(request.role());
         user.setStatus(request.status());
@@ -66,7 +74,13 @@ public class UserService {
             user.setAvailableForDistribution(request.availableForDistribution());
         }
 
-        return userMapper.toResponse(userJpaRepository.save(user));
+        UserResponse response = userMapper.toResponse(userJpaRepository.save(user));
+        AuditAction action = previousRole != user.getRole() ? AuditAction.USER_ROLE_CHANGED : AuditAction.USER_UPDATED;
+        String summary = previousRole != user.getRole()
+                ? "Papel de \"" + user.getName() + "\" alterado de " + previousRole + " para " + user.getRole()
+                : "Usuário \"" + user.getName() + "\" atualizado";
+        auditService.record(action, response.id(), summary, auditBefore, response);
+        return response;
     }
 
     @Transactional
@@ -75,7 +89,10 @@ public class UserService {
             throw new BusinessException("Você não pode excluir seu próprio usuário");
         }
         User user = findOwnedUser(id, actor);
+        UserResponse auditBefore = userMapper.toResponse(user);
         userJpaRepository.delete(user);
+        auditService.record(AuditAction.USER_DELETED, id,
+                "Usuário \"" + user.getName() + "\" excluído", auditBefore, null);
     }
 
     private User findOwnedUser(UUID id, AuthenticatedUser actor) {

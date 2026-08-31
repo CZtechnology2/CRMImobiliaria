@@ -1,6 +1,8 @@
 package com.crmimobiliario.application.pipeline;
 
+import com.crmimobiliario.application.audit.AuditService;
 import com.crmimobiliario.application.lead.EntityRef;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.pipeline.DistributionRule;
 import com.crmimobiliario.domain.user.User;
 import com.crmimobiliario.infrastructure.persistence.DistributionRuleJpaRepository;
@@ -26,6 +28,7 @@ public class DistributionRuleService {
 
     private final DistributionRuleJpaRepository distributionRuleJpaRepository;
     private final UserJpaRepository userJpaRepository;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<DistributionRuleResponse> list(AuthenticatedUser actor) {
@@ -40,20 +43,31 @@ public class DistributionRuleService {
         rule.setTenantId(actor.tenantId());
         applyRequest(rule, request, actor);
         rule.setPriority(distributionRuleJpaRepository.findAllByTenantIdOrderByPriorityAsc(actor.tenantId()).size());
-        return toResponse(distributionRuleJpaRepository.save(rule));
+        DistributionRuleResponse response = toResponse(distributionRuleJpaRepository.save(rule));
+        auditService.record(AuditAction.DISTRIBUTION_RULE_CREATED, response.id(),
+                "Regra de distribuição \"" + rule.getName() + "\" criada", null, response);
+        return response;
     }
 
     @Transactional
     public DistributionRuleResponse update(UUID id, DistributionRuleRequest request, AuthenticatedUser actor) {
         DistributionRule rule = findOwned(id, actor);
+        DistributionRuleResponse auditBefore = toResponse(rule);
         applyRequest(rule, request, actor);
         rule.setUpdatedAt(Instant.now());
-        return toResponse(distributionRuleJpaRepository.save(rule));
+        DistributionRuleResponse response = toResponse(distributionRuleJpaRepository.save(rule));
+        auditService.record(AuditAction.DISTRIBUTION_RULE_UPDATED, id,
+                "Regra de distribuição \"" + rule.getName() + "\" atualizada", auditBefore, response);
+        return response;
     }
 
     @Transactional
     public void delete(UUID id, AuthenticatedUser actor) {
-        distributionRuleJpaRepository.delete(findOwned(id, actor));
+        DistributionRule rule = findOwned(id, actor);
+        DistributionRuleResponse auditBefore = toResponse(rule);
+        distributionRuleJpaRepository.delete(rule);
+        auditService.record(AuditAction.DISTRIBUTION_RULE_DELETED, id,
+                "Regra de distribuição \"" + rule.getName() + "\" excluída", auditBefore, null);
     }
 
     @Transactional

@@ -71,7 +71,7 @@ public class LeadIngestionProcessor {
                 message.name(), message.email(), message.phone(), message.source(), message.channel(), null,
                 null, null, null, message.interest(), message.city(), message.state(),
                 null, null, null, null, null, null, null, null, null);
-        AuthenticatedUser systemActor = new AuthenticatedUser(null, message.tenantId(), "SYSTEM", null, "Integração automática");
+        AuthenticatedUser systemActor = new AuthenticatedUser(null, message.tenantId(), "WEBHOOK", null, "Integração automática");
         LeadResponse response = leadService.createLead(request, systemActor);
 
         updateLog(message.ingestionLogId(), IngestionStatus.PROCESSED, response.id(), null);

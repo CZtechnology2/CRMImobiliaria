@@ -24,6 +24,9 @@ api.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.set('Authorization', `Bearer ${accessToken}`)
   }
+  // Correlação ponta a ponta: o mesmo id aparece no header da resposta, nos
+  // logs do backend e na tela de Auditoria (coluna request_id).
+  config.headers.set('X-Request-Id', crypto.randomUUID())
   return config
 })
 
