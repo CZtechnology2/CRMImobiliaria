@@ -1,6 +1,7 @@
 package com.crmimobiliario.application.ingestion;
 
 import com.crmimobiliario.security.AuthenticatedUser;
+import com.crmimobiliario.shared.TokenHasher;
 import com.crmimobiliario.shared.exception.BusinessException;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -55,18 +56,38 @@ public class LeadImportService {
         if (mapping.mapping() == null || mapping.mapping().isEmpty()) {
             throw new BusinessException("Selecione ao menos uma coluna para mapear");
         }
+        // Lote = nome do arquivo: reimportar o mesmo CSV (mesmo nome, mesma
+        // linha) gera o mesmo external_id de idempotência linha a linha, então
+        // nada é duplicado. Um arquivo com nome diferente (ainda que conteúdo
+        // idêntico) é tratado como um lote novo de propósito — é o único jeito
+        // de, por exemplo, reimportar de propósito uma planilha corrigida sem
+        // ficar bloqueado pelo lote anterior.
+        String batch = file.getOriginalFilename() != null ? file.getOriginalFilename() : "arquivo-sem-nome";
         List<Map<String, String>> rows = parseFile(file, Integer.MAX_VALUE);
         int queued = 0;
+        int duplicates = 0;
         int errors = 0;
         for (Map<String, String> row : rows) {
             try {
-                leadIngestionService.submitImportRow(actor.tenantId(), toPayload(row, mapping));
-                queued++;
+                String rowExternalId = TokenHasher.sha256Hex(batch + "|" + canonicalRow(row));
+                IngestionOutcome outcome = leadIngestionService.submitImportRow(
+                        actor.tenantId(), toPayload(row, mapping), rowExternalId);
+                if (outcome.duplicate()) {
+                    duplicates++;
+                } else {
+                    queued++;
+                }
             } catch (BusinessException ex) {
                 errors++;
             }
         }
-        return new ImportResultResponse(rows.size(), queued, errors);
+        return new ImportResultResponse(rows.size(), queued, duplicates, errors);
+    }
+
+    private String canonicalRow(Map<String, String> row) {
+        StringBuilder canonical = new StringBuilder();
+        row.forEach((key, value) -> canonical.append(key).append('=').append(value == null ? "" : value).append(';'));
+        return canonical.toString();
     }
 
     private List<Map<String, String>> parseFile(MultipartFile file, int maxRows) {
