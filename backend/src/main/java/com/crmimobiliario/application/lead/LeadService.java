@@ -2,6 +2,8 @@ package com.crmimobiliario.application.lead;
 
 import com.crmimobiliario.application.ai.LeadAiInsightMessage;
 import com.crmimobiliario.application.ai.LeadAiInsightPublisher;
+import com.crmimobiliario.application.audit.AuditService;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.application.attachment.AttachmentResponse;
 import com.crmimobiliario.application.automation.AutomationTriggerMessage;
 import com.crmimobiliario.application.automation.AutomationTriggerPublisher;
@@ -79,6 +81,7 @@ public class LeadService {
     private final RealtimeEventPublisher realtimeEventPublisher;
     private final LeadAiInsightPublisher leadAiInsightPublisher;
     private final AutomationTriggerPublisher automationTriggerPublisher;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<LeadResponse> listLeads(AuthenticatedUser actor, LeadStatus status, LeadSource source,
@@ -159,6 +162,7 @@ public class LeadService {
         UUID previousResponsible = lead.getResponsibleUserId();
         UUID previousClient = lead.getClientId();
         UUID previousProperty = lead.getPropertyId();
+        LeadResponse auditBefore = toResponse(lead);
 
         applyRequest(lead, request, actor);
         lead.setUpdatedAt(Instant.now());
@@ -183,12 +187,20 @@ public class LeadService {
         }
         automationTriggerPublisher.publish(new AutomationTriggerMessage(actor.tenantId(), AutomationTriggerType.LEAD_UPDATED, lead.getId()));
 
-        return toResponse(lead);
+        LeadResponse auditAfter = toResponse(lead);
+        auditService.record(AuditAction.LEAD_UPDATED, lead.getId(),
+                "Lead \"" + lead.getName() + "\" atualizado", auditBefore, auditAfter);
+
+        return auditAfter;
     }
 
     @Transactional
     public void deleteLead(UUID id, AuthenticatedUser actor) {
-        leadJpaRepository.delete(findOwned(id, actor));
+        Lead lead = findOwned(id, actor);
+        LeadResponse auditBefore = toResponse(lead);
+        leadJpaRepository.delete(lead);
+        auditService.record(AuditAction.LEAD_DELETED, id,
+                "Lead \"" + lead.getName() + "\" excluído", auditBefore, null);
     }
 
     @Transactional

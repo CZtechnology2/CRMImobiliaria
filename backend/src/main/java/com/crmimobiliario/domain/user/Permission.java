@@ -52,5 +52,7 @@ public enum Permission {
     WHATSAPP_MANAGE,
 
     AUTOMATION_VIEW,
-    AUTOMATION_MANAGE
+    AUTOMATION_MANAGE,
+
+    AUDIT_VIEW
 }

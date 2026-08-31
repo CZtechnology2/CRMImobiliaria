@@ -27,7 +27,7 @@ CREATE TABLE audit_log (
     summary                  varchar(500) NOT NULL,
     before                   jsonb,                                   -- só os campos que mudaram, PII mascarada
     after                    jsonb,
-    metadata                 jsonb        NOT NULL DEFAULT '{}',      -- contexto extra (ex.: hash de e-mail em login falho)
+    metadata                 jsonb,                                   -- contexto extra (ex.: hash de e-mail em login falho)
     request_id               varchar(64),                             -- X-Request-Id sanitizado (NÃO uuid: é client-controlled)
     ip                       varchar(64),
     user_agent               varchar(400),
