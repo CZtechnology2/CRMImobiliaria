@@ -9,8 +9,12 @@ services:
       POSTGRES_DB: ${DB_NAME:-crm_imobiliario}
       POSTGRES_USER: ${DB_USER:-crm_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # Lidos por docker/postgres/initdb/01-app-role.sh na 1ª subida do volume.
+      DB_APP_USER: ${DB_APP_USER:-crm_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-crm_user} -d ${DB_NAME:-crm_imobiliario}"]
       interval: 5s
@@ -64,8 +68,12 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-crm_imobiliario}
+      # DB_USER/DB_PASSWORD = dono/superuser, usado só pelo Flyway.
       DB_USER: ${DB_USER:-crm_user}
       DB_PASSWORD: ${DB_PASSWORD}
+      # DB_APP_USER/DB_APP_PASSWORD = role restrita, usada pelo pool da app.
+      DB_APP_USER: ${DB_APP_USER:-crm_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       RABBITMQ_HOST: rabbitmq

@@ -2,10 +2,14 @@ spring:
   application:
     name: crm-imobiliario
 
+  # A aplicação em runtime conecta como a role RESTRITA (NOSUPERUSER
+  # NOBYPASSRLS) — é o que faz o RLS FORCE das migrations e o append-only de
+  # audit_log valerem de fato. O dono/superuser (DB_USER) fica só para o
+  # Flyway, abaixo. Ver docs/PLAN-auditoria.md §1.0.
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:crm_imobiliario}
-    username: ${DB_USER:crm_user}
-    password: ${DB_PASSWORD:crm_password}
+    username: ${DB_APP_USER:crm_app}
+    password: ${DB_APP_PASSWORD:crm_app_password}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
 
@@ -19,10 +23,20 @@ spring:
         jdbc:
           time_zone: UTC
 
+  # Flyway roda com o dono das tabelas (DB_USER = superuser), separado do
+  # spring.datasource acima. Definir user/password aqui faz o Boot construir um
+  # DataSource próprio para o Flyway — sem passar pelo TenantAwareDataSource
+  # (@Primary), que injetaria set_config('app.tenant_id',...) e faria o RLS
+  # FORCE morder o migrator.
   flyway:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:crm_imobiliario}
+    user: ${DB_USER:crm_user}
+    password: ${DB_PASSWORD:crm_password}
+    placeholders:
+      app_db_user: ${DB_APP_USER:crm_app}
 
   data:
     redis:

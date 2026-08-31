@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -43,11 +44,27 @@ jobs:
       DB_NAME: crm_imobiliario
       DB_USER: crm_user
       DB_PASSWORD: crm_password
+      DB_APP_USER: crm_app
+      DB_APP_PASSWORD: crm_app_password
       REDIS_HOST: localhost
       RABBITMQ_HOST: localhost
 
     steps:
       - uses: actions/checkout@v4
+
+      # services: do GitHub Actions não monta arquivos, então o equivalente ao
+      # docker/postgres/initdb/01-app-role.sh roda aqui como um passo. Cria a
+      # role restrita com que a aplicação conecta (ver application.yml).
+      - name: Cria role restrita da aplicação
+        run: |
+          psql "postgresql://crm_user:crm_password@localhost:5432/crm_imobiliario" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'crm_app') THEN
+              CREATE ROLE crm_app LOGIN PASSWORD 'crm_app_password' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+            END IF;
+          END $$;
+          GRANT USAGE ON SCHEMA public TO crm_app;
+          SQL
 
       - name: Setup Java 21
         uses: actions/setup-java@v4

@@ -20,6 +20,7 @@ import com.crmimobiliario.infrastructure.persistence.LeadActivityJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.PropertyJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.UserJpaRepository;
+import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.security.AuthenticatedUser;
 import com.crmimobiliario.shared.exception.BusinessException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
@@ -159,6 +160,10 @@ public class AppointmentService {
     public String exportIcsForCalendarToken(String calendarToken) {
         User user = userJpaRepository.findByCalendarToken(calendarToken)
                 .orElseThrow(() -> new ResourceNotFoundException("Agenda não encontrada"));
+        // Rota pública (sem JWT): o tenant vem do usuário dono do token, não do
+        // JwtAuthenticationFilter. Necessário para a política de RLS de
+        // appointments. Limpeza por requisição: JwtAuthenticationFilter.
+        TenantContext.set(user.getTenantId());
         List<Appointment> upcoming = appointmentJpaRepository
                 .findAllByResponsibleUserIdAndStatusOrderByStartAtAsc(user.getId(), AppointmentStatus.SCHEDULED);
         return IcsGenerator.generate(upcoming);
