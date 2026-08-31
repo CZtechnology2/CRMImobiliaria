@@ -21,7 +21,7 @@ import com.crmimobiliario.infrastructure.persistence.ConversationMessageJpaRepos
 import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.realtime.RealtimeEventPublisher;
-import com.crmimobiliario.shared.exception.BusinessException;
+import com.crmimobiliario.shared.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,7 +72,12 @@ public class MetaWebhookService {
     @Transactional
     public void handleEvent(String rawBody, String signatureHeader) {
         if (!signatureValid(rawBody, signatureHeader)) {
-            throw new BusinessException("Assinatura inválida do webhook da Meta");
+            // 401, não 422: assinatura ausente/adulterada é uma falha de
+            // autenticação da requisição, não uma regra de negócio violada —
+            // ver critério de pronto da tarefa de validação de assinatura de
+            // webhook. Nada do payload é logado aqui (nem em signatureValid),
+            // só o fato de ter falhado — o corpo pode conter PII do contato.
+            throw new UnauthorizedException("Assinatura inválida do webhook da Meta");
         }
 
         JsonNode payload = objectMapper.readTree(rawBody);

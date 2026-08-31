@@ -29,13 +29,15 @@ import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppAutoReplyRuleJpaRepository;
 import com.crmimobiliario.infrastructure.security.TenantContext;
 import com.crmimobiliario.realtime.RealtimeEventPublisher;
-import com.crmimobiliario.shared.exception.ResourceNotFoundException;
+import com.crmimobiliario.shared.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,10 +81,26 @@ public class WhatsAppWebhookService {
     private final ConversationAgentPublisher conversationAgentPublisher;
     private final AutomationTriggerPublisher automationTriggerPublisher;
 
+    /**
+     * O WPPConnect (self-hosted, wppconnect-server) não assina o corpo nem
+     * suporta header customizado na entrega do webhook — confirmado lendo o
+     * código-fonte de {@code callWebHook}/config de webhook da lib: só aceita
+     * uma URL, sem opção de HMAC ou headers extras. Sem esse mecanismo, o
+     * token de 32 bytes aleatórios no path (ver {@code TokenGenerator}) é a
+     * única forma de autenticar a origem — "mover para header Authorization"
+     * (spec de validação de webhook) não é viável com este provedor
+     * específico. Token ausente/errado responde 401 (nunca 404 — não expor
+     * se um token "quase certo" existe), e a comparação é explicitamente
+     * constante no tempo via {@link MessageDigest#isEqual}, redundante com o
+     * filtro do SELECT mas alinhada à disciplina pedida.
+     */
     @Transactional
     public void handleWebhook(String webhookToken, JsonNode payload) {
         ChannelInstance instance = instanceJpaRepository.findByWebhookToken(webhookToken)
-                .orElseThrow(() -> new ResourceNotFoundException("Instância de WhatsApp não encontrada"));
+                .filter(candidate -> MessageDigest.isEqual(
+                        candidate.getWebhookToken().getBytes(StandardCharsets.UTF_8),
+                        webhookToken.getBytes(StandardCharsets.UTF_8)))
+                .orElseThrow(() -> new UnauthorizedException("Token de webhook inválido"));
 
         try {
             TenantContext.set(instance.getTenantId());

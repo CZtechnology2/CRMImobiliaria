@@ -30,6 +30,16 @@ export interface WhatsAppInstanceRecord {
   createdAt: string
 }
 
+/**
+ * Só a resposta de criação (POST) tem `webhookSecret` — é o segredo que
+ * autentica o webhook do WPPConnect para esta instância, exibido uma única
+ * vez aqui (list/get nunca devolvem). Ver WhatsAppInstanceCreatedResponse no
+ * backend.
+ */
+export interface WhatsAppInstanceCreatedRecord extends WhatsAppInstanceRecord {
+  webhookSecret: string
+}
+
 export interface WhatsAppTemplateRecord {
   id: string
   title: string
