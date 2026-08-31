@@ -2,6 +2,7 @@ package com.crmimobiliario.presentation.whatsapp;
 
 import com.crmimobiliario.application.whatsapp.ConnectInstanceRequest;
 import com.crmimobiliario.application.whatsapp.SetAiAgentEnabledRequest;
+import com.crmimobiliario.application.whatsapp.WhatsAppInstanceCreatedResponse;
 import com.crmimobiliario.application.whatsapp.WhatsAppInstanceResponse;
 import com.crmimobiliario.application.whatsapp.WhatsAppInstanceService;
 import com.crmimobiliario.security.AuthenticatedUser;
@@ -40,7 +41,7 @@ public class WhatsAppInstanceController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('WHATSAPP_MANAGE')")
-    public ResponseEntity<WhatsAppInstanceResponse> connect(
+    public ResponseEntity<WhatsAppInstanceCreatedResponse> connect(
             @Valid @RequestBody ConnectInstanceRequest request, @AuthenticationPrincipal AuthenticatedUser actor) {
         return ResponseEntity.status(HttpStatus.CREATED).body(instanceService.connectInstance(request, actor));
     }

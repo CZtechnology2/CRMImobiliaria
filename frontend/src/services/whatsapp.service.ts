@@ -5,6 +5,7 @@ import type {
   WhatsAppAutoReplyRuleRecord,
   WhatsAppBulkCampaignDetail,
   WhatsAppBulkCampaignRecord,
+  WhatsAppInstanceCreatedRecord,
   WhatsAppInstanceRecord,
   WhatsAppTemplatePayload,
   WhatsAppTemplateRecord,
@@ -15,8 +16,8 @@ export async function fetchInstances(): Promise<WhatsAppInstanceRecord[]> {
   return data
 }
 
-export async function connectInstance(name: string, pairingPhoneNumber?: string): Promise<WhatsAppInstanceRecord> {
-  const { data } = await api.post<WhatsAppInstanceRecord>('/whatsapp/instances', { name, pairingPhoneNumber })
+export async function connectInstance(name: string, pairingPhoneNumber?: string): Promise<WhatsAppInstanceCreatedRecord> {
+  const { data } = await api.post<WhatsAppInstanceCreatedRecord>('/whatsapp/instances', { name, pairingPhoneNumber })
   return data
 }
 

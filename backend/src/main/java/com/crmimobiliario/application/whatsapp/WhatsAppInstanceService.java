@@ -49,7 +49,7 @@ public class WhatsAppInstanceService {
      * inicial é salvo (e commitado, via a transação implícita do
      * {@code save()}) ANTES de chamar o WPPConnect.
      */
-    public WhatsAppInstanceResponse connectInstance(ConnectInstanceRequest request, AuthenticatedUser actor) {
+    public WhatsAppInstanceCreatedResponse connectInstance(ConnectInstanceRequest request, AuthenticatedUser actor) {
         String pairingPhoneNumber = normalizePhoneNumber(request.pairingPhoneNumber());
 
         ChannelInstance instance = new ChannelInstance();
@@ -68,7 +68,13 @@ public class WhatsAppInstanceService {
         instance.setProviderToken(result.token());
         instance = instanceJpaRepository.save(instance);
 
-        return toResponse(instance);
+        // Único momento em que o segredo do webhook (webhookToken) é exposto
+        // pela API — list()/get() nunca o devolvem (ver toResponse()).
+        WhatsAppInstanceResponse response = toResponse(instance);
+        return new WhatsAppInstanceCreatedResponse(
+                response.id(), response.name(), response.phoneNumber(), response.status(), response.qrCodeBase64(),
+                response.phonePairingCode(), response.aiAgentEnabled(), response.lastConnectedAt(), response.createdAt(),
+                instance.getWebhookToken());
     }
 
     @Transactional
