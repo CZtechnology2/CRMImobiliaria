@@ -143,8 +143,14 @@ public class LeadService {
         }
 
         LeadResponse auditAfter = toResponse(lead);
-        auditService.record(AuditAction.LEAD_CREATED, lead.getId(),
-                "Lead \"" + lead.getName() + "\" criado", null, auditAfter);
+        // actor.userId() == null -> ator de sistema (ingestão via webhook/fila):
+        // não há SecurityContext, então o papel vem do próprio actor.
+        String summary = "Lead \"" + lead.getName() + "\" criado";
+        if (actor.userId() == null) {
+            auditService.recordSystem(actor.role(), AuditAction.LEAD_CREATED, lead.getId(), summary, null, auditAfter);
+        } else {
+            auditService.record(AuditAction.LEAD_CREATED, lead.getId(), summary, null, auditAfter);
+        }
         return auditAfter;
     }
 
