@@ -1,0 +1,14 @@
+-- channel_instances.external_account_id nasceu como phone_number varchar(20)
+-- (V8__whatsapp.sql), dimensionado só para telefone E.164. A V15 renomeou a
+-- coluna para acumular também o Page ID (Messenger) e o IG Business Account
+-- ID (Instagram) da Meta Graph API, sem alargar o tipo. IDs da Meta são
+-- numéricos e já aparecem na prática com 15-17 dígitos — cabem hoje em
+-- varchar(20), mas com folga curta demais para qualquer variação futura.
+-- Alarga para varchar(64): folga generosa para qualquer formato de
+-- identificador dos três canais, mantendo um limite (não texto ilimitado)
+-- para continuar pegando payload malformado cedo, na constraint do banco.
+--
+-- ALTER COLUMN ... TYPE varchar(N) alargando o limite é uma operação de
+-- metadado no Postgres (sem reescrita de tabela), então é seguro mesmo com
+-- dados existentes.
+ALTER TABLE channel_instances ALTER COLUMN external_account_id TYPE varchar(64);
