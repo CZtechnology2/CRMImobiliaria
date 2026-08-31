@@ -2,6 +2,7 @@ package com.crmimobiliario.config;
 
 import com.crmimobiliario.security.JwtAuthenticationFilter;
 import com.crmimobiliario.security.JwtTokenProvider;
+import com.crmimobiliario.security.RateLimitFilter;
 import com.crmimobiliario.security.RestAccessDeniedHandler;
 import com.crmimobiliario.security.RestAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +52,7 @@ public class SecurityConfig {
     private final JwtTokenProvider jwtTokenProvider;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final RateLimitFilter rateLimitFilter;
 
     // Navegadores enviam o header Origin em toda requisição não-GET/HEAD,
     // mesmo quando é a própria origem (não é exclusivo de chamada
@@ -74,7 +76,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+                // JwtAuthenticationFilter.class precisa já ter uma posição
+                // registrada ANTES de ser usado como referência abaixo — por
+                // isso esta chamada vem primeiro, mesmo rateLimitFilter
+                // rodando antes dela em tempo de execução (a ordem das
+                // chamadas aqui não é a ordem de execução, só de registro).
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
+                // rateLimitFilter roda primeiro de propósito: cobre também
+                // as rotas públicas (login, cadastro de tenant, webhooks),
+                // que nunca passam por JwtAuthenticationFilter de verdade.
+                .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

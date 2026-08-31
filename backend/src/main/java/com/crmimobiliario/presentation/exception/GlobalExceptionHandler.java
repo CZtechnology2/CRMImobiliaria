@@ -1,10 +1,14 @@
 package com.crmimobiliario.presentation.exception;
 
+import com.crmimobiliario.infrastructure.ratelimit.RateLimitMetrics;
 import com.crmimobiliario.shared.exception.BusinessException;
 import com.crmimobiliario.shared.exception.ConflictException;
+import com.crmimobiliario.shared.exception.RateLimitExceededException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
 import com.crmimobiliario.shared.exception.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -19,7 +23,10 @@ import java.util.List;
 
 @RestControllerAdvice
 @Slf4j
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final RateLimitMetrics rateLimitMetrics;
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
@@ -39,6 +46,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiErrorResponse> handleConflict(ConflictException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request, List.of());
+    }
+
+    /**
+     * Diferente do {@code RateLimitFilter} (que escreve o 429 diretamente,
+     * antes do DispatcherServlet — ver {@code JsonErrorResponseWriter}), esta
+     * exceção é lançada de dentro da camada de aplicação (hoje só o teto
+     * diário de WHATSAPP_BULK_SEND), então passa pelo fluxo normal do
+     * {@code @RestControllerAdvice}.
+     */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleRateLimit(RateLimitExceededException ex, HttpServletRequest request) {
+        rateLimitMetrics.recordRejection(ex.getRule());
+        ResponseEntity<ApiErrorResponse> response = build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, List.of());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(response.getBody());
     }
 
     /**

@@ -196,6 +196,27 @@
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!--
+						Rate limit fica desligado por padrão durante `mvn test`: login e
+						cadastro de tenant são chamados dezenas de vezes por toda a suíte
+						de regressão (ver *FlowTest.java), sempre a partir do mesmo IP de
+						loopback — estouraria os limites de produção em segundos e faria
+						testes completamente não relacionados falharem com 429. Isto só
+						afeta a JVM forkada pelo Surefire: o .jar empacotado e o container
+						Docker continuam com o padrão (true) de application.yml.
+						RateLimitFlowTest reativa explicitamente via
+						@SpringBootTest(properties = "app.rate-limit.enabled=true") para
+						testar o comportamento de verdade.
+					-->
+					<systemPropertyVariables>
+						<app.rate-limit.enabled>false</app.rate-limit.enabled>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<executions>
 					<execution>
