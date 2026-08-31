@@ -13,13 +13,18 @@ import com.crmimobiliario.infrastructure.persistence.LeadJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkCampaignJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppBulkRecipientJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.WhatsAppTemplateJpaRepository;
+import com.crmimobiliario.infrastructure.ratelimit.RateLimitResult;
+import com.crmimobiliario.infrastructure.ratelimit.RateLimiterService;
 import com.crmimobiliario.security.AuthenticatedUser;
 import com.crmimobiliario.shared.exception.BusinessException;
+import com.crmimobiliario.shared.exception.RateLimitExceededException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,10 +35,12 @@ import java.util.stream.Collectors;
 /**
  * Cria campanhas de disparo em massa e devolve na hora (o envio de fato
  * acontece de forma assíncrona pela fila, um destinatário por vez com atraso
- * entre cada envio — ver WhatsAppBulkSendListener/Processor). Sem cache de
- * limite diário entre campanhas: o atraso configurável entre envios é o único
- * mecanismo anti-ban desta fase, já que o próprio WPPConnect não impõe
- * nenhum limite no lado do servidor.
+ * entre cada envio — ver WhatsAppBulkSendListener/Processor). O atraso
+ * configurável entre envios já ajuda contra banimento, mas não limita o
+ * volume total do dia — daí o teto diário de destinatários por tenant logo
+ * abaixo (rate limit de "volume", não de "requisição": consome a cota pela
+ * quantidade de destinatários da campanha, não 1 por chamada — ver
+ * {@link RateLimiterService#tryConsume(String, int, int, Duration)}).
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +52,10 @@ public class WhatsAppBulkCampaignService {
     private final WhatsAppTemplateJpaRepository templateJpaRepository;
     private final LeadJpaRepository leadJpaRepository;
     private final WhatsAppBulkSendPublisher bulkSendPublisher;
+    private final RateLimiterService rateLimiterService;
+
+    @Value("${app.rate-limit.whatsapp-bulk-send.max-recipients-per-day:500}")
+    private int maxBulkRecipientsPerDay;
 
     @Transactional(readOnly = true)
     public List<WhatsAppBulkCampaignResponse> listCampaigns(AuthenticatedUser actor) {
@@ -72,6 +83,15 @@ public class WhatsAppBulkCampaignService {
                 .toList();
         if (validLeads.isEmpty()) {
             throw new BusinessException("Nenhum dos leads selecionados possui telefone cadastrado");
+        }
+
+        RateLimitResult dailyQuota = rateLimiterService.tryConsume(
+                "whatsapp-bulk-send:" + actor.tenantId(), validLeads.size(), maxBulkRecipientsPerDay, Duration.ofDays(1));
+        if (!dailyQuota.allowed()) {
+            throw new RateLimitExceededException(
+                    "Limite diário de destinatários de disparo em massa atingido para este tenant (máx. "
+                            + maxBulkRecipientsPerDay + "/dia). Tente novamente mais tarde ou amanhã.",
+                    dailyQuota.retryAfterSeconds(), "whatsapp-bulk-send");
         }
 
         WhatsAppBulkCampaign campaign = new WhatsAppBulkCampaign();
