@@ -28,6 +28,7 @@ const NAV_LINKS = [
   { to: '/clients', label: 'Clientes', permission: 'CLIENT_VIEW' },
   { to: '/automations', label: 'Automações', permission: 'AUTOMATION_VIEW' },
   { to: '/users', label: 'Usuários', permission: 'USER_VIEW' },
+  { to: '/audit', label: 'Auditoria', permission: 'AUDIT_VIEW' },
   { to: '/integrations', label: 'Integrações', permission: 'INTEGRATIONS_MANAGE' },
   { to: '/whatsapp/settings', label: 'WhatsApp (config)', permission: 'WHATSAPP_MANAGE' },
   { to: '/meta/settings', label: 'Instagram/Messenger', permission: 'WHATSAPP_MANAGE' },

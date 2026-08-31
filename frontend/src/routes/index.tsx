@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { MainLayout } from '@/layouts/MainLayout'
 import { AgendaPage } from '@/pages/agenda/AgendaPage'
+import { AuditPage } from '@/pages/audit/AuditPage'
 import { AutomationEditorPage } from '@/pages/automations/AutomationEditorPage'
 import { AutomationsListPage } from '@/pages/automations/AutomationsListPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -34,6 +35,10 @@ export const router = createBrowserRouter([
           {
             element: <ProtectedRoute requiredPermission="USER_VIEW" />,
             children: [{ path: 'users', element: <UsersPage /> }],
+          },
+          {
+            element: <ProtectedRoute requiredPermission="AUDIT_VIEW" />,
+            children: [{ path: 'audit', element: <AuditPage /> }],
           },
           {
             element: <ProtectedRoute requiredPermission="LEAD_VIEW" />,
