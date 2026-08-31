@@ -198,66 +198,38 @@ mover a aplicação para ele; `crm_user` (ou um `crm_migrator`) permanece dono
 para Flyway. Documentar no compose/CI. Isso é escopo mínimo para o critério de
 imutabilidade ter valor — sem isso nada abaixo é garantia.
 
-### 1.1 Tabela (particionada por mês)
+### 1.1 Tabela — FEITO em `V19__audit_log.sql`
+
+Tabela **simples, não particionada** (alinhamento DeskcommCRM: retenção por
+função definer, não por DROP de partição). Colunas do escopo + `metadata
+jsonb` + `acting_as_platform_admin bool`. `ip`/`request_id` = `varchar(64)`
+(request_id é client-controlled, nunca `uuid`). Sem `updated_at`.
+
+Índices: `(tenant_id, created_at DESC)` (tela), `(tenant_id, actor_user_id,
+created_at DESC)`, `(tenant_id, resource_type, resource_id, created_at DESC)`,
+`(tenant_id, action, created_at DESC)`, `(tenant_id, request_id)`,
+`(created_at)` (expurgo).
+
+### 1.2 Imutabilidade — FEITO
 
 ```sql
-CREATE TABLE audit_log (
-    id            uuid        NOT NULL DEFAULT gen_random_uuid(),
-    tenant_id     uuid        NOT NULL REFERENCES tenants (id),
-    actor_user_id uuid        REFERENCES users (id),        -- NULL p/ ator sistema
-    actor_role    varchar(30) NOT NULL,                      -- Role enum + SYSTEM/AUTOMATION/WEBHOOK
-    action        varchar(50) NOT NULL,                      -- AuditAction enum
-    resource_type varchar(40) NOT NULL,
-    resource_id   uuid,
-    summary       varchar(500) NOT NULL,
-    before        jsonb,
-    after         jsonb,
-    request_id    varchar(64),                               -- text, NÃO uuid (client-controlled)
-    ip            varchar(64),
-    user_agent    varchar(400),
-    created_at    timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (id, created_at)                              -- PK precisa conter a chave de partição
-) PARTITION BY RANGE (created_at);
-```
-
-- **Sem** coluna/índice de update. Sem `updated_at`.
-- `PARTITION BY RANGE (created_at)` — não por causa de trigger, mas porque
-  `DETACH`/`DROP` de partição é direito de **dono**, não afetado por
-  `REVOKE DELETE`. Um único role serve imutabilidade **e** expurgo, sem
-  segundo DataSource e sem flag de bypass.
-- Criar partições `audit_log_YYYYMM` para mês corrente + próximos 2. Uma
-  `audit_log_default` como rede de segurança.
-
-### 1.2 Imutabilidade
-
-```sql
+REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM ${app_db_user};
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM PUBLIC;
-REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM crm_user;  -- ou crm_app
-GRANT INSERT, SELECT ON audit_log TO crm_user;               -- ou crm_app
 ```
 
-Aplicar o mesmo REVOKE/GRANT em cada partição nova (a partição herda a
-estrutura mas o job de retenção precisa reafirmar em partições que ele cria —
-ver §7). **Rejeitado:** trigger `BEFORE UPDATE/DELETE` com flag de bypass
-(`current_setting('app.audit_bypass')`) — qualquer código pode setar a flag,
-o que anula a garantia. Se não formos particionar, o fallback é um segundo
-role com `DELETE`-only só nessa tabela para o job — não um bypass.
+A V17 concedeu os 4 DMLs via `ALTER DEFAULT PRIVILEGES`; a V19 desfaz para
+`audit_log`. `crm_app` fica com **INSERT + SELECT**. Verificado: `UPDATE`/
+`DELETE` como `crm_app` → `permission denied`. **Rejeitado:** trigger com
+flag de bypass (qualquer código seta a flag). O expurgo sai por função
+SECURITY DEFINER (§7), que roda como o dono.
 
-### 1.3 RLS
+### 1.3 RLS — FEITO
 
-```sql
-ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE audit_log FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON audit_log
-    USING (
-        NULLIF(current_setting('app.tenant_id', true), '') IS NULL
-        OR tenant_id = current_setting('app.tenant_id', true)::uuid
-    )
-    WITH CHECK (
-        NULLIF(current_setting('app.tenant_id', true), '') IS NULL
-        OR tenant_id = current_setting('app.tenant_id', true)::uuid
-    );
-```
+`ENABLE` + `FORCE`. Política **de INSERT** (`WITH CHECK tenant_id =
+NULLIF(current_setting(...),'')::uuid` — sem escape vazio, todo registro
+nasce num tenant) e **de SELECT** (`NULLIF(...) IS NULL OR tenant_id = ...` —
+PLATFORM_ADMIN com tenant vazio vê tudo, rota protegida por `hasRole`).
+**Nenhuma política de UPDATE/DELETE** → negação por omissão.
 
 **Usar a forma V2 (com `NULLIF ... IS NULL OR`), não a forma estrita V6/V14.**
 Motivo concreto: `PLATFORM_ADMIN` tem `tenant_id = NULL` → `TenantContext` null
