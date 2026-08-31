@@ -142,7 +142,10 @@ public class LeadService {
             });
         }
 
-        return toResponse(lead);
+        LeadResponse auditAfter = toResponse(lead);
+        auditService.record(AuditAction.LEAD_CREATED, lead.getId(),
+                "Lead \"" + lead.getName() + "\" criado", null, auditAfter);
+        return auditAfter;
     }
 
     private void notifyAssignment(Lead lead, UUID userId, String title) {
@@ -268,6 +271,11 @@ public class LeadService {
 
         logActivity(target, LeadActivityType.MERGED, "Lead mesclado de \"" + source.getName() + "\"", actor);
 
+        auditService.record(AuditAction.LEAD_MERGED, target.getId(),
+                "Lead \"" + source.getName() + "\" mesclado em \"" + target.getName() + "\"",
+                java.util.Map.of("mergedFromLeadId", source.getId().toString(), "mergedFromName", source.getName()),
+                java.util.Map.of("targetLeadId", target.getId().toString()));
+
         return toResponse(target);
     }
 
@@ -278,6 +286,7 @@ public class LeadService {
                 .orElseThrow(() -> new ResourceNotFoundException("Etapa do pipeline não encontrada"));
 
         UUID previousStageId = lead.getPipelineStageId();
+        LeadResponse auditBefore = toResponse(lead);
         lead.setPipelineStageId(stage.getId());
         lead.setStagePosition(request.position());
         lead.setUpdatedAt(Instant.now());
@@ -300,6 +309,8 @@ public class LeadService {
             } else if (stage.isLost()) {
                 automationTriggerPublisher.publish(new AutomationTriggerMessage(actor.tenantId(), AutomationTriggerType.LEAD_LOST, lead.getId()));
             }
+            auditService.record(AuditAction.LEAD_STAGE_CHANGED, lead.getId(),
+                    "Lead \"" + lead.getName() + "\" movido para \"" + stage.getName() + "\"", auditBefore, toResponse(lead));
         }
         broadcastPipelineEvent(actor.tenantId(), "stage-changed", lead.getId());
         return toResponse(lead);
@@ -311,13 +322,17 @@ public class LeadService {
         userJpaRepository.findByIdAndTenantId(request.userId(), actor.tenantId())
                 .orElseThrow(() -> new BusinessException("Usuário informado não pertence ao seu tenant"));
 
+        LeadResponse auditBefore = toResponse(lead);
         lead.setResponsibleUserId(request.userId());
         lead.setUpdatedAt(Instant.now());
         lead = leadJpaRepository.save(lead);
         logActivity(lead, LeadActivityType.TRANSFERRED, "Lead transferido manualmente", actor);
         notifyAssignment(lead, request.userId(), "Lead transferido para você");
         broadcastPipelineEvent(actor.tenantId(), "lead-assigned", lead.getId());
-        return toResponse(lead);
+        LeadResponse auditAfter = toResponse(lead);
+        auditService.record(AuditAction.LEAD_REASSIGNED, lead.getId(),
+                "Lead \"" + lead.getName() + "\" transferido manualmente", auditBefore, auditAfter);
+        return auditAfter;
     }
 
     @Transactional

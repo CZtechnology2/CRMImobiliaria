@@ -1,5 +1,7 @@
 package com.crmimobiliario.application.whatsapp;
 
+import com.crmimobiliario.application.audit.AuditService;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.conversation.ChannelInstance;
 import com.crmimobiliario.domain.conversation.ChannelInstanceStatus;
 import com.crmimobiliario.infrastructure.persistence.ChannelInstanceJpaRepository;
@@ -29,6 +31,7 @@ public class WhatsAppInstanceService {
 
     private final ChannelInstanceJpaRepository instanceJpaRepository;
     private final WppConnectApiClient wppConnectApiClient;
+    private final AuditService auditService;
 
     @Value("${app.public-api-url}")
     private String publicApiUrl;
@@ -117,9 +120,14 @@ public class WhatsAppInstanceService {
     @Transactional
     public WhatsAppInstanceResponse setAiAgentEnabled(UUID id, boolean enabled, AuthenticatedUser actor) {
         ChannelInstance instance = findOwned(id, actor);
+        boolean previous = instance.isAiAgentEnabled();
         instance.setAiAgentEnabled(enabled);
         instance.setUpdatedAt(Instant.now());
-        return toResponse(instanceJpaRepository.save(instance));
+        WhatsAppInstanceResponse response = toResponse(instanceJpaRepository.save(instance));
+        auditService.record(AuditAction.AI_AGENT_TOGGLED, instance.getId(),
+                "Agente de IA " + (enabled ? "ligado" : "desligado") + " na instância \"" + instance.getName() + "\"",
+                java.util.Map.of("aiAgentEnabled", previous), java.util.Map.of("aiAgentEnabled", enabled));
+        return response;
     }
 
     @Transactional
@@ -131,6 +139,9 @@ public class WhatsAppInstanceService {
         instance.setPhonePairingCode(null);
         instance.setUpdatedAt(Instant.now());
         instanceJpaRepository.save(instance);
+        auditService.record(AuditAction.INTEGRATION_CONFIGURED, instance.getId(),
+                "Instância de WhatsApp \"" + instance.getName() + "\" desconectada", null,
+                java.util.Map.of("channel", "WHATSAPP", "status", "DISCONNECTED"));
     }
 
     private void applyState(ChannelInstance instance, String state) {

@@ -1,6 +1,8 @@
 package com.crmimobiliario.application.whatsapp;
 
+import com.crmimobiliario.application.audit.AuditService;
 import com.crmimobiliario.application.lead.EntityRef;
+import com.crmimobiliario.domain.audit.AuditAction;
 import com.crmimobiliario.domain.lead.Lead;
 import com.crmimobiliario.domain.whatsapp.BulkCampaignStatus;
 import com.crmimobiliario.domain.whatsapp.RecipientStatus;
@@ -43,6 +45,7 @@ public class WhatsAppBulkCampaignService {
     private final WhatsAppBulkRecipientJpaRepository recipientJpaRepository;
     private final ChannelInstanceJpaRepository instanceJpaRepository;
     private final WhatsAppTemplateJpaRepository templateJpaRepository;
+    private final AuditService auditService;
     private final LeadJpaRepository leadJpaRepository;
     private final WhatsAppBulkSendPublisher bulkSendPublisher;
 
@@ -97,6 +100,13 @@ public class WhatsAppBulkCampaignService {
         recipientJpaRepository.saveAll(recipients);
 
         bulkSendPublisher.publish(new BulkSendMessage(actor.tenantId(), campaign.getId()));
+
+        auditService.record(AuditAction.CAMPAIGN_SENT, campaign.getId(),
+                "Campanha \"" + campaign.getName() + "\" enfileirada para " + validLeads.size() + " destinatário(s)",
+                null,
+                java.util.Map.of("instanceId", instance.getId().toString(),
+                        "totalRecipients", validLeads.size(),
+                        "usedTemplate", request.templateId() != null));
 
         return toResponse(campaign);
     }
