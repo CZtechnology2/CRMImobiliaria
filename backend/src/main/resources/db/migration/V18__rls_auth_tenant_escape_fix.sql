@@ -22,9 +22,9 @@
 --
 -- Escopo deliberadamente mínimo: só users e refresh_tokens, as duas únicas
 -- tabelas que a aplicação toca legitimamente sem tenant na sessão. As demais
--- tabelas tenant-scoped (V3–V16) continuam na forma estrita de propósito —
--- lá, ausência de TenantContext é sempre bug, e um 500 barulhento é melhor
--- que um vazamento entre tenants silencioso.
+-- tabelas tenant-scoped (V3 em diante) continuam na forma estrita de
+-- propósito — lá, ausência de TenantContext é sempre bug, e um 500
+-- barulhento é melhor que um vazamento entre tenants silencioso.
 
 DROP POLICY tenant_isolation ON users;
 CREATE POLICY tenant_isolation ON users

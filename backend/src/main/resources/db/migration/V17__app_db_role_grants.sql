@@ -13,8 +13,10 @@
 -- antes de qualquer migration rodar. Esta migration cuida só dos GRANTs, que
 -- são idempotentes e podem rodar como crm_user.
 
--- DML em tudo que já existe. audit_log (V19) fará o próprio REVOKE de
--- UPDATE/DELETE depois, sobrescrevendo o grant amplo abaixo para aquela tabela.
+-- DML em tudo que já existe. A migration de audit_log fará o próprio REVOKE
+-- de UPDATE/DELETE depois, sobrescrevendo o grant amplo abaixo para aquela
+-- tabela. (V16 está reservada para a PR de opt-out do WhatsApp, ainda não
+-- mergeada em dev; por isso estas migrations começam em V17.)
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${app_db_user};
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${app_db_user};
 

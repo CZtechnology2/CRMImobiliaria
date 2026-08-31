@@ -86,10 +86,15 @@ e é o padrão do DeskcommCRM.
 >   (o planejador constant-folda o cast antes do short-circuit do OR). Nunca
 >   apareceu porque a app era superuser+bypassrls. Fix: `NULLIF(...,'')::uuid`
 >   na 2ª cláusula. Só `users` + `refresh_tokens` (as únicas que a app toca
->   sem tenant). V3–V16 ficam **estritas de propósito** (500 barulhento >
+>   sem tenant). V3+ ficam **estritas de propósito** (500 barulhento >
 >   vazamento silencioso).
 >
-> Migration de auditoria = **V19+**.
+> **Numeração**: durante o PR1 o `origin/dev` foi force-pushed
+> `58540ec → 76e3496` (o commit de opt-out do WhatsApp voltou pra
+> `feature/whatsapp-opt-out`, vai entrar por PR). A branch foi rebaseada em
+> `origin/dev`. **V16 fica reservada** para o opt-out; minhas migrations são
+> **V17/V18** (Flyway tolera o gap V15→V17 num DB novo). Migration de
+> auditoria = **V19**.
 >
 > **Resultado dos testes como `crm_app`**:
 > - 1ª rodada: 53/59 falhas, todas em `registerTenant` (bug da V2 → V18).
@@ -184,7 +189,7 @@ depois.
 
 ---
 
-## 1. Banco — migration `V16__audit_log.sql`
+## 1. Banco — migration `V19__audit_log.sql`
 
 ### 1.0 (condicional) Role de aplicação
 
@@ -544,7 +549,7 @@ Não unificar. As chamadas `auditService.record(...)` ficam **lado a lado** com
 
 1. §0.1 + §0.2 (2 queries SQL) — travam o design da migration.
 2. §0.3 grep dos métodos de mutação → fechar `AuditAction`.
-3. `V16__audit_log.sql` (+ role dedicado se §0.1) + entidade JPA
+3. `V19__audit_log.sql` + entidade JPA
    (`@JdbcTypeCode(SqlTypes.JSON)` para `before`/`after`, sem dep extra).
 4. `RequestIdFilter` + `RequestContext` + pattern de log + interceptor axios.
 5. `AuditService` + `DiffCalculator` + máscara PII + `AuditAction`.
