@@ -27,9 +27,11 @@ export function DashboardPage() {
   const setGoal = useSetMonthlyGoal()
   const [goalInput, setGoalInput] = useState('')
 
+  const MAX_GOAL = 100_000
+
   function handleSetGoal() {
     const target = Number(goalInput)
-    if (!Number.isFinite(target) || target < 0) return
+    if (!Number.isFinite(target) || target < 0 || target > MAX_GOAL) return
     setGoal.mutate({ targetWonCount: Math.round(target) })
     setGoalInput('')
   }
@@ -92,6 +94,7 @@ export function DashboardPage() {
                 <Input
                   type="number"
                   min={0}
+                  max={MAX_GOAL}
                   placeholder="Nova meta"
                   value={goalInput}
                   onChange={(e) => setGoalInput(e.target.value)}

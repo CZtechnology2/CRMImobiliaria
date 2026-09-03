@@ -17,12 +17,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCreateClient, useUpdateClient } from '@/hooks/useClients'
 import { useUsers } from '@/hooks/useUsers'
 import type { ClientRecord } from '@/types/client'
+import { isValidCpfCnpj } from '@/utils/document'
 
 const schema = z.object({
   name: z.string().min(2, 'Informe o nome'),
   email: z.string().email('E-mail inválido').optional().or(z.literal('')),
   phone: z.string().optional(),
-  document: z.string().optional(),
+  document: z.string().optional()
+    .refine((v) => !v || isValidCpfCnpj(v), 'CPF ou CNPJ inválido'),
   favoriteAgentId: z.string().optional(),
 })
 
@@ -94,6 +96,7 @@ export function ClientDialog({ client, trigger }: { client?: ClientRecord; trigg
           <div className="space-y-2">
             <Label htmlFor="document">CPF/CNPJ</Label>
             <Input id="document" {...register('document')} />
+            {errors.document && <p className="text-sm text-destructive">{errors.document.message}</p>}
           </div>
           <div className="space-y-2">
             <Label>Corretor favorito</Label>
