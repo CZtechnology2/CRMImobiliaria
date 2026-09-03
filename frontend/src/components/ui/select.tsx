@@ -4,7 +4,45 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
-const Select = SelectPrimitive.Root
+/**
+ * Sem a prop `items`, `<Select.Value>` só sabe exibir o rótulo de um valor
+ * depois que o `<SelectItem>` correspondente já foi montado/visto pelo menos
+ * uma vez (ex.: usuário abriu o popup) — antes disso, ou se o valor foi
+ * definido programaticamente (estado inicial, edição), ela cai pro valor
+ * bruto (ex.: um uuid ou o nome do enum em vez do rótulo traduzido). Como
+ * este app sempre declara os `<SelectItem>` como filhos JSX de `<Select>`,
+ * dá pra extrair `{value, label}` de cada um percorrendo `children` (puro
+ * dado de React, não precisa de nada montado) e repassar como `items` —
+ * corrige every uso do componente de uma vez, sem precisar tocar em cada
+ * chamador.
+ */
+function collectSelectItems(
+  children: React.ReactNode,
+  acc: { value: unknown; label: React.ReactNode }[] = [],
+): { value: unknown; label: React.ReactNode }[] {
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return
+    if (child.type === SelectItem) {
+      const itemProps = child.props as SelectPrimitive.Item.Props
+      acc.push({ value: itemProps.value, label: itemProps.children })
+      return
+    }
+    const childProps = child.props as { children?: React.ReactNode } | undefined
+    if (childProps?.children != null) {
+      collectSelectItems(childProps.children, acc)
+    }
+  })
+  return acc
+}
+
+function Select({ children, ...props }: SelectPrimitive.Root.Props<any, any>) {
+  const derivedItems = React.useMemo(() => collectSelectItems(children), [children])
+  return (
+    <SelectPrimitive.Root {...props} items={props.items ?? derivedItems}>
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

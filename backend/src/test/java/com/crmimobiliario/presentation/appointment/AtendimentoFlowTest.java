@@ -89,6 +89,7 @@ class AtendimentoFlowTest {
 
         Map<String, Object> body = new HashMap<>();
         body.put("title", "Enviar contrato");
+        body.put("dueAt", Instant.now().plusSeconds(3600).toString());
         body.put("leadId", leadId);
         body.put("checklistItems", List.of("Revisar cláusulas", "Assinar e enviar"));
 

@@ -31,7 +31,7 @@ export interface TaskRecord {
 export interface TaskPayload {
   title: string
   description?: string
-  dueAt?: string
+  dueAt: string
   assignedUserId?: string
   leadId?: string
   checklistItems?: string[]
