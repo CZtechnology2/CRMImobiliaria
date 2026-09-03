@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLeads } from '@/hooks/useLeads'
 import { useAuth } from '@/store/auth-store'
-import { LEAD_STATUS_LABELS, type LeadStatus } from '@/types/lead'
+import { LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS, type LeadStatus } from '@/types/lead'
 
 const STATUS_OPTIONS = Object.keys(LEAD_STATUS_LABELS) as LeadStatus[]
 
@@ -66,13 +66,20 @@ export function LeadsPage() {
               <TableCell colSpan={6} className="text-center text-muted-foreground">Carregando...</TableCell>
             </TableRow>
           )}
+          {!isPending && leads?.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center text-muted-foreground">
+                Nenhum lead encontrado{search || status !== 'all' ? ' para esse filtro' : ''}.
+              </TableCell>
+            </TableRow>
+          )}
           {leads?.map((lead) => (
             <TableRow key={lead.id} className="cursor-pointer hover:bg-accent/50">
               <TableCell>
                 <Link to={`/leads/${lead.id}`} className="font-medium hover:underline">{lead.name}</Link>
               </TableCell>
               <TableCell><Badge variant="outline">{LEAD_STATUS_LABELS[lead.status]}</Badge></TableCell>
-              <TableCell>{lead.source}</TableCell>
+              <TableCell>{LEAD_SOURCE_LABELS[lead.source]}</TableCell>
               <TableCell>{lead.responsible?.label ?? '—'}</TableCell>
               <TableCell>{lead.city ?? '—'}</TableCell>
               <TableCell className="flex gap-1">

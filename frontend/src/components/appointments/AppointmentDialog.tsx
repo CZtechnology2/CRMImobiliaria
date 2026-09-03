@@ -116,7 +116,7 @@ export function AppointmentDialog() {
               render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="w-full"><SelectValue placeholder="Nenhum" /></SelectTrigger>
-                  <SelectContent>
+                  <SelectContent searchPlaceholder="Buscar lead...">
                     {leads?.map((lead) => (
                       <SelectItem key={lead.id} value={lead.id}>{lead.name}</SelectItem>
                     ))}

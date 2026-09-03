@@ -115,7 +115,7 @@ export function InboxPage() {
                     onValueChange={(value) => value && linkToLead.mutate(value)}
                   >
                     <SelectTrigger className="w-48"><SelectValue placeholder="Vincular a lead" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent searchPlaceholder="Buscar lead...">
                       {leads?.map((lead) => (
                         <SelectItem key={lead.id} value={lead.id}>{lead.name}</SelectItem>
                       ))}
