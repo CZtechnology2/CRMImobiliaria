@@ -31,6 +31,7 @@ export function LeadDetailPage() {
 
   async function handleDelete() {
     if (!id) return
+    if (!window.confirm(`Excluir o lead "${lead.name}"? Notas, histórico e anexos serão perdidos e isso não pode ser desfeito.`)) return
     await deleteLead.mutateAsync(id)
     navigate('/leads')
   }

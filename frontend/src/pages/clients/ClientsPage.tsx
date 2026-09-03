@@ -46,7 +46,15 @@ export function ClientsPage() {
                   <ClientDialog client={client} trigger={<Button variant="ghost" size="sm">Editar</Button>} />
                 )}
                 {hasPermission('CLIENT_DELETE') && (
-                  <Button variant="ghost" size="sm" onClick={() => deleteClient.mutate(client.id)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (window.confirm(`Excluir o cliente "${client.name}"? Isso não pode ser desfeito.`)) {
+                        deleteClient.mutate(client.id)
+                      }
+                    }}
+                  >
                     Excluir
                   </Button>
                 )}

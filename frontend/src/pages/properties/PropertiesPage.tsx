@@ -82,7 +82,17 @@ export function PropertiesPage() {
                   <PropertyDialog property={property} trigger={<Button variant="ghost" size="sm">Editar</Button>} />
                 )}
                 {hasPermission('PROPERTY_DELETE') && (
-                  <Button variant="ghost" size="sm" onClick={() => deleteProperty.mutate(property.id)}>Excluir</Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (window.confirm(`Excluir o imóvel "${property.title}"? Isso não pode ser desfeito.`)) {
+                        deleteProperty.mutate(property.id)
+                      }
+                    }}
+                  >
+                    Excluir
+                  </Button>
                 )}
               </TableCell>
             </TableRow>

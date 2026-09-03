@@ -60,7 +60,11 @@ export function UsersPage() {
                     variant="ghost"
                     size="sm"
                     disabled={user.id === currentUser?.id || deleteUser.isPending}
-                    onClick={() => deleteUser.mutate(user.id)}
+                    onClick={() => {
+                      if (window.confirm(`Excluir o usuário "${user.name}"? Isso não pode ser desfeito.`)) {
+                        deleteUser.mutate(user.id)
+                      }
+                    }}
                   >
                     Excluir
                   </Button>
