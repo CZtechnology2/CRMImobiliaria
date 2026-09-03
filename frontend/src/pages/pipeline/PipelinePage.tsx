@@ -21,10 +21,11 @@ import type { PipelineColumn } from '@/types/pipeline'
 
 function LeadCardView({ lead }: { lead: LeadRecord }) {
   return (
-    <div className="rounded-md border bg-card p-3 text-sm shadow-sm">
-      <Link to={`/leads/${lead.id}`} className="font-medium hover:underline">
-        {lead.name}
-      </Link>
+    // O card inteiro é clicável (não só o nome) — o dnd-kit só ativa o arrastar
+    // depois de um `distance` mínimo de movimento (ver `activationConstraint` em
+    // `PipelinePage`), então um clique parado continua navegando normalmente.
+    <Link to={`/leads/${lead.id}`} className="block rounded-md border bg-card p-3 text-sm shadow-sm hover:bg-accent/30">
+      <span className="font-medium hover:underline">{lead.name}</span>
       <div className="mt-1 text-xs text-muted-foreground">{lead.city ?? 'Sem cidade'}</div>
       {(lead.responsible ?? lead.tags.length > 0) && (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -34,7 +35,7 @@ function LeadCardView({ lead }: { lead: LeadRecord }) {
           ))}
         </div>
       )}
-    </div>
+    </Link>
   )
 }
 

@@ -13,10 +13,20 @@ export const INGESTION_STATUS_LABELS: Record<IngestionStatus, string> = {
   FAILED: 'Falhou',
 }
 
+/** Por qual porta de entrada o payload chegou — ver `IngestionChannel` no backend. */
+export type IngestionChannel = 'GENERIC' | 'FACEBOOK_LEAD_ADS' | 'GOOGLE_ADS' | 'CSV_IMPORT'
+
+export const INGESTION_CHANNEL_LABELS: Record<IngestionChannel, string> = {
+  GENERIC: 'Webhook genérico',
+  FACEBOOK_LEAD_ADS: 'Facebook Lead Ads',
+  GOOGLE_ADS: 'Google Ads',
+  CSV_IMPORT: 'Importação CSV',
+}
+
 export interface IngestionLog {
   id: string
-  source: string
-  integration: string
+  source: LeadSource
+  integration: IngestionChannel
   status: IngestionStatus
   errorMessage: string | null
   leadId: string | null

@@ -54,6 +54,15 @@ function SelectTrigger({
   )
 }
 
+/** Extrai o texto visível de um item (`<SelectItem>{texto}</SelectItem>`) para comparar com a busca. */
+function textOf(node: React.ReactNode): string {
+  if (typeof node === "string") return node
+  if (typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(" ")
+  if (React.isValidElement(node)) return textOf((node.props as { children?: React.ReactNode }).children)
+  return ""
+}
+
 function SelectContent({
   className,
   children,
@@ -62,12 +71,32 @@ function SelectContent({
   align = "center",
   alignOffset = 0,
   alignItemWithTrigger = true,
+  searchPlaceholder,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
-  >) {
+  > & {
+    /**
+     * Quando definido, mostra um campo de busca fixo no topo do popup e
+     * filtra os itens por texto — listas com dezenas/centenas de opções
+     * (ex.: leads) ficam impraticáveis de rolar sem isso. Deixe undefined
+     * para listas curtas (não vale a pena o campo extra).
+     */
+    searchPlaceholder?: string
+  }) {
+  const [search, setSearch] = React.useState("")
+  const filteredChildren = React.useMemo(() => {
+    if (!searchPlaceholder || !search.trim()) return children
+    const term = search.trim().toLowerCase()
+    return React.Children.toArray(children).filter((child) => {
+      if (!React.isValidElement(child)) return true
+      const itemProps = child.props as { children?: React.ReactNode }
+      return textOf(itemProps.children).toLowerCase().includes(term)
+    })
+  }, [children, search, searchPlaceholder])
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -84,8 +113,22 @@ function SelectContent({
           className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
           {...props}
         >
+          {searchPlaceholder && (
+            <div className="sticky top-0 z-10 bg-popover p-1">
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              />
+            </div>
+          )}
           <SelectScrollUpButton />
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List>{filteredChildren}</SelectPrimitive.List>
+          {searchPlaceholder && React.Children.count(filteredChildren) === 0 && (
+            <p className="px-2 py-3 text-center text-xs text-muted-foreground">Nenhum resultado.</p>
+          )}
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>

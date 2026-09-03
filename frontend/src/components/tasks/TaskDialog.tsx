@@ -83,7 +83,7 @@ export function TaskDialog() {
             <Label>Lead vinculado</Label>
             <Select value={leadId} onValueChange={(value) => setLeadId(value ?? '')}>
               <SelectTrigger className="w-full"><SelectValue placeholder="Nenhum" /></SelectTrigger>
-              <SelectContent>
+              <SelectContent searchPlaceholder="Buscar lead...">
                 {leads?.map((lead) => (
                   <SelectItem key={lead.id} value={lead.id}>{lead.name}</SelectItem>
                 ))}

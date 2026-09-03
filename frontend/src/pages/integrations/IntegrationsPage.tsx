@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useIngestionLogs, useRegenerateWebhookToken, useWebhookConfig } from '@/hooks/useIngestion'
-import { INGESTION_STATUS_LABELS, type IngestionStatus } from '@/types/ingestion'
+import { INGESTION_CHANNEL_LABELS, INGESTION_STATUS_LABELS, type IngestionStatus } from '@/types/ingestion'
+import { LEAD_SOURCE_LABELS } from '@/types/lead'
 import { formatDateTime } from '@/utils/format'
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? `${window.location.origin}/api/v1`
@@ -129,8 +130,8 @@ export function IntegrationsPage() {
               )}
               {logs?.map((logEntry) => (
                 <TableRow key={logEntry.id}>
-                  <TableCell>{logEntry.source}</TableCell>
-                  <TableCell>{logEntry.integration}</TableCell>
+                  <TableCell>{LEAD_SOURCE_LABELS[logEntry.source]}</TableCell>
+                  <TableCell>{INGESTION_CHANNEL_LABELS[logEntry.integration]}</TableCell>
                   <TableCell>
                     <Badge variant={STATUS_VARIANT[logEntry.status]}>{INGESTION_STATUS_LABELS[logEntry.status]}</Badge>
                   </TableCell>

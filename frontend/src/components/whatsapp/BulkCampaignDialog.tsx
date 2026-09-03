@@ -23,6 +23,7 @@ export function BulkCampaignDialog() {
   const [templateId, setTemplateId] = useState('')
   const [customMessage, setCustomMessage] = useState('')
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
+  const [recipientSearch, setRecipientSearch] = useState('')
 
   const { data: instances } = useWhatsAppInstances()
   const { data: templates } = useWhatsAppTemplates()
@@ -30,6 +31,10 @@ export function BulkCampaignDialog() {
   const createCampaign = useCreateBulkCampaign()
 
   const leadsWithPhone = leads?.filter((lead) => !!lead.phone) ?? []
+  const term = recipientSearch.trim().toLowerCase()
+  const visibleLeads = term
+    ? leadsWithPhone.filter((lead) => lead.name.toLowerCase().includes(term) || lead.phone?.includes(term))
+    : leadsWithPhone
 
   function toggleLead(id: string) {
     setSelectedLeadIds((current) => (current.includes(id) ? current.filter((l) => l !== id) : [...current, id]))
@@ -41,6 +46,7 @@ export function BulkCampaignDialog() {
     setTemplateId('')
     setCustomMessage('')
     setSelectedLeadIds([])
+    setRecipientSearch('')
   }
 
   async function handleSubmit() {
@@ -104,8 +110,13 @@ export function BulkCampaignDialog() {
 
           <div className="space-y-2">
             <Label>Destinatários ({selectedLeadIds.length} selecionados)</Label>
+            <Input
+              value={recipientSearch}
+              onChange={(e) => setRecipientSearch(e.target.value)}
+              placeholder="Buscar por nome ou telefone..."
+            />
             <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
-              {leadsWithPhone.map((lead) => (
+              {visibleLeads.map((lead) => (
                 <button
                   key={lead.id}
                   type="button"
@@ -122,6 +133,9 @@ export function BulkCampaignDialog() {
                 </button>
               ))}
               {leadsWithPhone.length === 0 && <p className="px-2 text-xs text-muted-foreground">Nenhum lead com telefone cadastrado.</p>}
+              {leadsWithPhone.length > 0 && visibleLeads.length === 0 && (
+                <p className="px-2 text-xs text-muted-foreground">Nenhum lead encontrado para "{recipientSearch}".</p>
+              )}
             </div>
           </div>
         </div>
