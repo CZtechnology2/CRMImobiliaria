@@ -83,18 +83,46 @@ function ConnectMetaInstanceDialog() {
           {channel === 'INSTAGRAM' ? (
             <div className="space-y-2">
               <Label htmlFor="ig-business-account-id">ID da conta comercial do Instagram</Label>
-              <Input id="ig-business-account-id" value={igBusinessAccountId} onChange={(e) => setIgBusinessAccountId(e.target.value)} />
+              <Input
+                id="ig-business-account-id"
+                name="ig-business-account-id"
+                autoComplete="off"
+                value={igBusinessAccountId}
+                onChange={(e) => setIgBusinessAccountId(e.target.value)}
+              />
             </div>
           ) : (
             <div className="space-y-2">
               <Label htmlFor="page-id">ID da Page do Facebook</Label>
-              <Input id="page-id" value={pageId} onChange={(e) => setPageId(e.target.value)} />
+              <Input
+                id="page-id"
+                name="page-id"
+                autoComplete="off"
+                value={pageId}
+                onChange={(e) => setPageId(e.target.value)}
+              />
             </div>
           )}
 
           <div className="space-y-2">
             <Label htmlFor="page-access-token">Page Access Token</Label>
-            <Input id="page-access-token" type="password" value={pageAccessToken} onChange={(e) => setPageAccessToken(e.target.value)} />
+            {/*
+              Deliberadamente `type="text"`, não `password`: um campo mascarado logo
+              após um campo de texto é exatamente o padrão que o gerenciador de senhas
+              do navegador reconhece como formulário de login, e ele preenche os dois
+              com as credenciais salvas do usuário atual — neste caso, o e-mail e a
+              senha do próprio admin logado, achando que é um "token" de acesso. Isso
+              já foi visto acontecendo em teste manual. `autoComplete="off"` sozinho
+              não é suficiente (Chrome ignora `off` nesse cenário heurístico).
+            */}
+            <Input
+              id="page-access-token"
+              name="meta-page-access-token"
+              type="text"
+              autoComplete="off"
+              value={pageAccessToken}
+              onChange={(e) => setPageAccessToken(e.target.value)}
+            />
             <p className="text-xs text-muted-foreground">
               Gerado no Graph API Explorer da Meta, com as permissões pages_messaging e instagram_manage_messages.
             </p>

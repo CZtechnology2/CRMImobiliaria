@@ -56,20 +56,34 @@ export function CreateUserDialog() {
           <DialogTitle>Novo usuário</DialogTitle>
           <DialogDescription>Adicione um membro da equipe ao seu tenant.</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <form className="space-y-4" autoComplete="off" onSubmit={handleSubmit(onSubmit)}>
           <div className="space-y-2">
             <Label htmlFor="name">Nome</Label>
-            <Input id="name" {...register('name')} />
+            <Input id="name" autoComplete="off" {...register('name')} />
             {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" {...register('email')} />
+            <Input id="email" type="email" autoComplete="off" {...register('email')} />
             {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="initialPassword">Senha inicial</Label>
-            <Input id="initialPassword" type="password" {...register('initialPassword')} />
+            {/*
+              `type="text"`, não `password`: este campo define a senha de OUTRA
+              pessoa (o admin lê/copia o valor para repassar), não autentica quem
+              está preenchendo. Um campo mascarado logo após um campo de e-mail é
+              o padrão que o gerenciador de senhas do navegador reconhece como
+              login, e ele preenchia aqui o e-mail e a senha salvos do PRÓPRIO
+              admin logado — visto em teste manual. `autoComplete="new-password"`
+              reforça ao navegador que não é para sugerir uma senha salva.
+            */}
+            <Input
+              id="initialPassword"
+              type="text"
+              autoComplete="new-password"
+              {...register('initialPassword')}
+            />
             {errors.initialPassword && <p className="text-sm text-destructive">{errors.initialPassword.message}</p>}
           </div>
           <div className="space-y-2">
