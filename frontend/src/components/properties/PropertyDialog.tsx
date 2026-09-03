@@ -22,6 +22,7 @@ const PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_LABELS) as (keyof typeof PROPER
 
 const numberField = z.union([z.string(), z.number()]).optional()
   .transform((v) => (v === '' || v === undefined ? undefined : Number(v)))
+  .refine((v) => v === undefined || v >= 0, 'Não pode ser negativo')
 
 const schema = z.object({
   title: z.string().min(2, 'Informe o título'),
@@ -121,34 +122,41 @@ export function PropertyDialog({ property, trigger }: { property?: PropertyRecor
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-2">
               <Label htmlFor="price">Preço</Label>
-              <Input id="price" type="number" step="0.01" {...register('price')} />
+              <Input id="price" type="number" step="0.01" min={0} {...register('price')} />
+              {errors.price && <p className="text-sm text-destructive">{errors.price.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="condominiumFee">Condomínio</Label>
-              <Input id="condominiumFee" type="number" step="0.01" {...register('condominiumFee')} />
+              <Input id="condominiumFee" type="number" step="0.01" min={0} {...register('condominiumFee')} />
+              {errors.condominiumFee && <p className="text-sm text-destructive">{errors.condominiumFee.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="iptu">IPTU</Label>
-              <Input id="iptu" type="number" step="0.01" {...register('iptu')} />
+              <Input id="iptu" type="number" step="0.01" min={0} {...register('iptu')} />
+              {errors.iptu && <p className="text-sm text-destructive">{errors.iptu.message}</p>}
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-3">
             <div className="space-y-2">
               <Label htmlFor="bedrooms">Quartos</Label>
-              <Input id="bedrooms" type="number" {...register('bedrooms')} />
+              <Input id="bedrooms" type="number" min={0} {...register('bedrooms')} />
+              {errors.bedrooms && <p className="text-sm text-destructive">{errors.bedrooms.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="bathrooms">Banheiros</Label>
-              <Input id="bathrooms" type="number" {...register('bathrooms')} />
+              <Input id="bathrooms" type="number" min={0} {...register('bathrooms')} />
+              {errors.bathrooms && <p className="text-sm text-destructive">{errors.bathrooms.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="parkingSpots">Vagas</Label>
-              <Input id="parkingSpots" type="number" {...register('parkingSpots')} />
+              <Input id="parkingSpots" type="number" min={0} {...register('parkingSpots')} />
+              {errors.parkingSpots && <p className="text-sm text-destructive">{errors.parkingSpots.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="areaM2">Área m²</Label>
-              <Input id="areaM2" type="number" step="0.01" {...register('areaM2')} />
+              <Input id="areaM2" type="number" step="0.01" min={0} {...register('areaM2')} />
+              {errors.areaM2 && <p className="text-sm text-destructive">{errors.areaM2.message}</p>}
             </div>
           </div>
 

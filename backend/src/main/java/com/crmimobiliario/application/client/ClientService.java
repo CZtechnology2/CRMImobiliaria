@@ -4,6 +4,7 @@ import com.crmimobiliario.domain.client.Client;
 import com.crmimobiliario.infrastructure.persistence.ClientJpaRepository;
 import com.crmimobiliario.infrastructure.persistence.UserJpaRepository;
 import com.crmimobiliario.security.AuthenticatedUser;
+import com.crmimobiliario.shared.CpfCnpjValidator;
 import com.crmimobiliario.shared.exception.BusinessException;
 import com.crmimobiliario.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,10 @@ public class ClientService {
         client.setName(request.name());
         client.setEmail(request.email());
         client.setPhone(request.phone());
+        if (request.document() != null && !request.document().isBlank()
+                && !CpfCnpjValidator.isValid(request.document())) {
+            throw new BusinessException("CPF/CNPJ inválido");
+        }
         client.setDocument(request.document());
 
         if (request.favoriteAgentId() != null) {

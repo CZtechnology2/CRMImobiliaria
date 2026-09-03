@@ -66,6 +66,9 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse createAppointment(AppointmentRequest request, AuthenticatedUser actor) {
+        if (request.startAt().isBefore(Instant.now())) {
+            throw new BusinessException("A data e hora do compromisso não podem estar no passado");
+        }
         UUID responsibleUserId = request.responsibleUserId() != null ? request.responsibleUserId() : actor.userId();
         userJpaRepository.findByIdAndTenantId(responsibleUserId, actor.tenantId())
                 .orElseThrow(() -> new BusinessException("Responsável informado não pertence ao seu tenant"));

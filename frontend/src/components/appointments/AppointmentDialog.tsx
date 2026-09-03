@@ -21,10 +21,18 @@ import { APPOINTMENT_TYPE_LABELS, type AppointmentType } from '@/types/appointme
 
 const APPOINTMENT_TYPES = Object.keys(APPOINTMENT_TYPE_LABELS) as AppointmentType[]
 
+/** Formata "agora" no formato que <input type="datetime-local"> espera (fuso local, sem segundos). */
+function nowAsDatetimeLocal(): string {
+  const now = new Date()
+  const tzOffsetMs = now.getTimezoneOffset() * 60_000
+  return new Date(now.getTime() - tzOffsetMs).toISOString().slice(0, 16)
+}
+
 const schema = z.object({
   type: z.enum(APPOINTMENT_TYPES as [string, ...string[]], { message: 'Selecione o tipo' }),
   title: z.string().min(2, 'Informe o título'),
-  startAt: z.string().min(1, 'Informe data e hora'),
+  startAt: z.string().min(1, 'Informe data e hora')
+    .refine((v) => new Date(v).getTime() >= Date.now(), 'Não pode ser no passado'),
   location: z.string().optional(),
   leadId: z.string().optional(),
   responsibleUserId: z.string().optional(),
@@ -94,7 +102,7 @@ export function AppointmentDialog() {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="startAt">Data e hora</Label>
-              <Input id="startAt" type="datetime-local" {...register('startAt')} />
+              <Input id="startAt" type="datetime-local" min={nowAsDatetimeLocal()} {...register('startAt')} />
               {errors.startAt && <p className="text-sm text-destructive">{errors.startAt.message}</p>}
             </div>
             <div className="space-y-2">
