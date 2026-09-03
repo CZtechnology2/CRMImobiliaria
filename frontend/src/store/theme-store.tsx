@@ -14,7 +14,9 @@ const ThemeContext = createContext<ThemeContextValue | null>(null)
 function getInitialTheme(): Theme {
   const stored = localStorage.getItem(STORAGE_KEY)
   if (stored === 'light' || stored === 'dark') return stored
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  // Padrão do produto é modo claro, independente da preferência do SO/navegador
+  // — sem isso, quem usa o SO em modo escuro (comum) cai no escuro sem pedir.
+  return 'light'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
