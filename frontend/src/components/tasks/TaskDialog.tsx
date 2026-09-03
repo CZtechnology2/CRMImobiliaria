@@ -48,11 +48,13 @@ export function TaskDialog() {
     setChecklistDraft('')
   }
 
+  const isValid = title.trim().length > 0 && dueAt.length > 0
+
   async function handleSubmit() {
-    if (!title.trim()) return
+    if (!isValid) return
     await createTask.mutateAsync({
       title,
-      dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
+      dueAt: new Date(dueAt).toISOString(),
       leadId: leadId || undefined,
       assignedUserId: assignedUserId || undefined,
       checklistItems: checklist.length > 0 ? checklist : undefined,
@@ -70,13 +72,13 @@ export function TaskDialog() {
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="task-title">Título</Label>
-            <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Label htmlFor="task-title">Título *</Label>
+            <Input id="task-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="task-due">Prazo</Label>
-            <Input id="task-due" type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+            <Label htmlFor="task-due">Prazo *</Label>
+            <Input id="task-due" type="datetime-local" required value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
           </div>
 
           <div className="space-y-2">
@@ -137,7 +139,7 @@ export function TaskDialog() {
         </div>
 
         <DialogFooter>
-          <Button onClick={handleSubmit} disabled={!title.trim() || createTask.isPending}>
+          <Button onClick={handleSubmit} disabled={!isValid || createTask.isPending}>
             {createTask.isPending ? 'Criando...' : 'Criar tarefa'}
           </Button>
         </DialogFooter>
